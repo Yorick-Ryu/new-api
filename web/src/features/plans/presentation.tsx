@@ -472,7 +472,7 @@ export function PublicCatalog(props: PlansPresentationProps) {
                         size={15}
                         aria-hidden='true'
                       />
-                      {t('Same model usage multipliers as wallet credits')}
+                      {t('GPT series models available')}
                     </li>
                     <li>
                       <HugeiconsIcon
@@ -480,7 +480,7 @@ export function PublicCatalog(props: PlansPresentationProps) {
                         size={15}
                         aria-hidden='true'
                       />
-                      {t('Renewal supported')}
+                      {t('Same model usage multipliers as wallet credits')}
                     </li>
                   </ul>
                   <Button

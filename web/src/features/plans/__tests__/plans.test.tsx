@@ -453,7 +453,7 @@ test('original offer buttons reuse native quote and subscription dialogs before 
   )
 })
 
-test('Chinese presentation retains all six original package names', async () => {
+test('Chinese presentation retains package names and updated monthly features', async () => {
   const language = createInstance()
   await language.init({
     lng: 'zh',
@@ -464,7 +464,29 @@ test('Chinese presentation retains all six original package names', async () => 
     data: {
       success: true,
       data: {
-        subscriptions: [],
+        subscriptions: [
+          {
+            id: 6,
+            title: 'Plus monthly',
+            subtitle: 'For everyday development and regular use',
+            price_amount: 128,
+            duration_unit: 'month',
+            duration_value: 1,
+            total_amount: 62500000,
+            quota_reset_period: 'weekly',
+            quota_windows: JSON.stringify([
+              {
+                key: 'monthly',
+                name: 'Monthly cap',
+                period_unit: 'month',
+                period_value: 1,
+                amount_total: 250000000,
+              },
+            ]),
+            allow_renewal: true,
+            max_purchase_per_user: 1,
+          },
+        ],
         topup_amounts: [],
         topup_options: liveTopupOptions,
       },
@@ -483,6 +505,11 @@ test('Chinese presentation retains all six original package names', async () => 
       (el) => el.textContent
     )
   ).toEqual(['轻量包', '标准包', '进阶包', '专业包', '团队包', '旗舰包'])
+  expect(
+    [...document.querySelectorAll('.monthly-card .features li')].map(
+      (el) => el.textContent
+    )
+  ).toEqual(['无 5 小时限制', 'GPT 系列模型可用', '模型消耗倍率与余额一致'])
 })
 
 test('a visitor sees the plans tab and gets the shared model-square sign-in prompt', async () => {
