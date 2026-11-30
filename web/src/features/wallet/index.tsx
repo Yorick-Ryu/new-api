@@ -91,6 +91,14 @@ export function Wallet(props: WalletProps) {
   const { status } = useStatus()
   const { currency } = useSystemConfig()
   const { topupInfo, presetAmounts, loading: topupLoading } = useTopupInfo()
+  const canAutoQuote =
+    !props.renderPlans &&
+    Boolean(
+      topupInfo?.enable_online_topup ||
+      topupInfo?.enable_stripe_topup ||
+      topupInfo?.enable_waffo_topup ||
+      topupInfo?.enable_waffo_pancake_topup
+    )
 
   // Calculate effective exchange rate - when display type is USD, use rate of 1
   const effectiveUsdExchangeRate = useMemo(() => {
@@ -147,16 +155,11 @@ export function Wallet(props: WalletProps) {
   // Initialize topup amount when topup info is loaded
   const topupAmountInitializedRef = useRef(false)
   useEffect(() => {
-    if (!props.renderPlans && topupInfo && !topupAmountInitializedRef.current) {
+    if (canAutoQuote && topupInfo && !topupAmountInitializedRef.current) {
       topupAmountInitializedRef.current = true
-      const minTopup = getMinTopupAmount(topupInfo)
-      setTopupAmount(minTopup)
-
-      // Calculate initial payment amount with default payment type
-      const defaultPaymentType = getDefaultPaymentType(topupInfo)
-      calculatePaymentAmount(minTopup, defaultPaymentType)
+      setTopupAmount(getMinTopupAmount(topupInfo))
     }
-  }, [topupInfo, calculatePaymentAmount, props.renderPlans])
+  }, [canAutoQuote, topupInfo])
 
   // Get current payment type (selected or default)
   const getCurrentPaymentType = useCallback(() => {
@@ -164,15 +167,15 @@ export function Wallet(props: WalletProps) {
   }, [selectedPaymentMethod, topupInfo])
 
   useEffect(() => {
-    if (!props.renderPlans && topupAmount > 0) {
+    if (canAutoQuote && topupAmount > 0) {
       void calculatePaymentAmount(topupAmount, getCurrentPaymentType())
     }
   }, [
+    canAutoQuote,
     campusCoupon,
     calculatePaymentAmount,
     getCurrentPaymentType,
     topupAmount,
-    props.renderPlans,
   ])
 
   // Handle preset selection
