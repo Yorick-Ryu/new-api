@@ -18,7 +18,7 @@ import (
 )
 
 func ResponsesTransportFromRequest(request *http.Request) constant.ResponsesTransport {
-	if request == nil || request.URL == nil || request.URL.Path != "/v1/responses" {
+	if request == nil || request.URL == nil || common.NormalizeRelayPath(request.URL.Path) != "/v1/responses" {
 		return constant.ResponsesTransportNone
 	}
 	if request.Method == http.MethodGet && strings.EqualFold(request.Header.Get("Upgrade"), "websocket") {
@@ -71,7 +71,7 @@ func AppendTaskPluginIdentityFilter(c *gin.Context, pluginKey string) {
 	}
 	if c.Request != nil && c.Request.URL != nil {
 		// An ordinary request may run on a plugin channel whose relay routes serve its path.
-		filter.RequestPath = c.Request.URL.Path
+		filter.RequestPath = common.NormalizeRelayPath(c.Request.URL.Path)
 	}
 	GetChannelConstraints(c).AddFilter(filter)
 }

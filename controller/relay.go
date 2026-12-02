@@ -194,7 +194,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		Ctx:                c,
 		TokenGroup:         relayInfo.TokenGroup,
 		ModelName:          relayInfo.OriginModelName,
-		RequestPath:        c.Request.URL.Path,
+		RequestPath:        common.NormalizeRelayPath(c.Request.URL.Path),
 		ResponsesTransport: service.ResponsesTransportFromRequest(c.Request),
 		Retry:              common.GetPointer(0),
 	}
@@ -665,7 +665,7 @@ func executeTaskSubmissionWith(
 		Ctx:                c,
 		TokenGroup:         relayInfo.TokenGroup,
 		ModelName:          relayInfo.OriginModelName,
-		RequestPath:        c.Request.URL.Path,
+		RequestPath:        common.NormalizeRelayPath(c.Request.URL.Path),
 		ResponsesTransport: service.ResponsesTransportFromRequest(c.Request),
 		Retry:              common.GetPointer(0),
 	}
