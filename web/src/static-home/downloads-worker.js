@@ -16,7 +16,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-const entryPaths = new Set(['/', '/index.html', '/favicon.ico', '/downloads'])
+const entryPaths = new Set([
+  '/',
+  '/index.html',
+  '/favicon.ico',
+  '/downloads',
+  '/mirror/manifest.json',
+  '/mirror/arm64/ChatGPT_aarch64.dmg',
+  '/mirror/x64/ChatGPT_x64.dmg',
+])
 const forwardedHeaders = ['range', 'if-range', 'if-none-match']
 
 export default {
