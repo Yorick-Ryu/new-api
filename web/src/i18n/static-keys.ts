@@ -1169,4 +1169,17 @@ export const STATIC_I18N_KEYS = [
   'Channel priorities changed. Refresh and try again.',
   'Invalid channel priority move',
   'Channel priority is outside the sortable range',
+  // Academic Skills Hub navigation and filter constants.
+  'Academic Skills Hub',
+  'academicSkills.sort.rank',
+  'academicSkills.sort.trendScore',
+  'academicSkills.sort.starDelta7d',
+  'academicSkills.sort.starDelta30d',
+  'academicSkills.sort.skillsCount',
+  'academicSkills.sort.stars',
+  'academicSkills.sort.lastPushDate',
+  'academicSkills.quickFilters.featured',
+  'academicSkills.quickFilters.hot',
+  'academicSkills.quickFilters.active',
+  'academicSkills.quickFilters.citations',
 ] as const

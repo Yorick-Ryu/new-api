@@ -1,0 +1,77 @@
+{
+  "metadata": {
+    "version": 1,
+    "curator": "小北科研API (BeiAPI)",
+    "description": "小北科研API 精选学术研究 Skill 推荐配置（不覆盖上游榜单原始指标）。"
+  },
+  "items": [
+    {
+      "repo": "Imbad0202/academic-research-skills",
+      "featured": true,
+      "badge": "论文全流程",
+      "beiapi_recommended_models": [
+        "Claude",
+        "Gemini"
+      ],
+      "beiapi_use_case": "适合在 Claude Code 中串联文献调研、论文初稿撰写、同行评审模拟与返修定稿的完整科研工作流。",
+      "install_hint": "git clone https://github.com/Imbad0202/academic-research-skills.git && 按仓库 README 将 skills 目录链接到 Claude Code"
+    },
+    {
+      "repo": "K-Dense-AI/scientific-agent-skills",
+      "featured": true,
+      "badge": "多学科科研库",
+      "beiapi_recommended_models": [
+        "Claude",
+        "GPT",
+        "Gemini"
+      ],
+      "beiapi_use_case": "覆盖生物、化学、医学与药物研发等学科专项技能，适合多模型协作执行文献检索、数据分析与实验方案设计。",
+      "install_hint": "git clone https://github.com/K-Dense-AI/scientific-agent-skills.git && 在 Claude Code / Codex / Cursor 中加载所需学科 Skill"
+    },
+    {
+      "repo": "Yuan1z0825/nature-skills",
+      "featured": true,
+      "badge": "顶刊写作与绘图",
+      "beiapi_recommended_models": [
+        "GPT",
+        "Claude"
+      ],
+      "beiapi_use_case": "面向 Nature 等顶刊风格的英文学术表达润色与出版级科研图表绘制，配合 Codex 执行绘图脚本迭代。",
+      "install_hint": "git clone https://github.com/Yuan1z0825/nature-skills.git && 按仓库说明配置到 Codex Skills 目录"
+    },
+    {
+      "repo": "Imbad0202/academic-research-skills-codex",
+      "featured": true,
+      "badge": "Codex 科研套件",
+      "beiapi_recommended_models": [
+        "GPT",
+        "Claude"
+      ],
+      "beiapi_use_case": "面向 Codex CLI 的原生人机协同科研技能套件，适合长任务实验记录、论文结构梳理与阶段性复核。",
+      "install_hint": "git clone https://github.com/Imbad0202/academic-research-skills-codex.git && 按仓库 README 安装至 ~/.codex/skills"
+    },
+    {
+      "repo": "AIScientists-Dev/academic-humanizer",
+      "featured": true,
+      "badge": "学术去 AI 味",
+      "beiapi_recommended_models": [
+        "Claude",
+        "GPT"
+      ],
+      "beiapi_use_case": "用于论文手稿、Rebuttal 及基金申请书（如 NSF/NIH）的学术语言润色，保留严谨证据链与作者原声。",
+      "install_hint": "git clone https://github.com/AIScientists-Dev/academic-humanizer.git && 在 Claude Code 或 Codex 中加载 academic-humanizer Skill"
+    },
+    {
+      "repo": "blazickjp/arxiv-mcp-server",
+      "featured": true,
+      "badge": "文献检索 MCP",
+      "beiapi_recommended_models": [
+        "Claude",
+        "GPT",
+        "Gemini"
+      ],
+      "beiapi_use_case": "作为本地 MCP Server 为科研 Agent 提供 arXiv 原文 LaTeX 章节读取与 BibTeX 元数据获取能力，便于精准综述。",
+      "install_hint": "按仓库 README 配置 MCP Server 后，在支持 MCP 的 Claude Code / Codex 客户端中启用 arxiv 工具"
+    }
+  ]
+}
