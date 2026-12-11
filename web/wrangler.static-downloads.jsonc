@@ -1,0 +1,9 @@
+{
+  "name": "xiaobeiapi-downloads",
+  "main": "src/static-home/downloads-worker.js",
+  "compatibility_date": "2026-12-11",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "codexbei.xiaobeiapi.com", "custom_domain": true }],
+  "services": [{ "binding": "RELEASES", "service": "codexbei-config" }],
+}

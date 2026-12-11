@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { ComponentProps } from 'react'
 
-const beiapiOrigin = 'https://www.beiapi.cn'
+const beiapiOrigin = 'https://www.beiapi.top'
 
 export function Link(
   props: Omit<ComponentProps<'a'>, 'href'> & { to: string; hash?: string }

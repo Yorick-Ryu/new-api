@@ -25,13 +25,15 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 import { Link } from './link'
+import { downloadPageUrl, installationGuideUrl } from './site-config'
 
 const navigation = [
   { label: 'Home', to: '/' },
   { label: 'Console', to: '/dashboard' },
   { label: 'Model Square', to: '/pricing' },
   { label: 'Top-up Plans', to: '/plans' },
-  { label: 'Docs', to: 'https://docs.beiapi.top/guide/codexbei' },
+  { label: 'Docs', to: installationGuideUrl },
+  { label: 'Download CodexBei', to: downloadPageUrl },
 ]
 
 export function Header() {

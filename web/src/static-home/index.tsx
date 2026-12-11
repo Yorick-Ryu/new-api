@@ -27,6 +27,7 @@ import zh from '@/i18n/locales/zh.json'
 import '@/styles/index.css'
 
 import { Header } from './header'
+import { homepageVideoUrl, installationGuideUrl } from './site-config'
 
 await i18next.use(initReactI18next).init({
   lng: 'zhCN',
@@ -42,6 +43,6 @@ if (!root) throw new Error('Missing homepage root')
 createRoot(root).render(
   <ThemeProvider>
     <Header />
-    <BeiAPIHome />
+    <BeiAPIHome videoUrl={homepageVideoUrl} guideUrl={installationGuideUrl} />
   </ThemeProvider>
 )

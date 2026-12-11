@@ -45,10 +45,12 @@ const chapters = [
     accessibleLabel: 'Jump to 53.5 seconds: get started',
   },
 ] as const
-const videoUrl = 'https://assets.beiapi.cn/videos/codexbei-4k.mp4'
+const defaultVideoUrl = 'https://assets.beiapi.cn/videos/codexbei-4k.mp4'
 
-export function InstallationVideo() {
+export function InstallationVideo(props: { src?: string; guideUrl?: string }) {
   const { t } = useTranslation()
+  const videoUrl = props.src ?? defaultVideoUrl
+  const guideUrl = props.guideUrl ?? 'https://docs.beiapi.cn/guide/codexbei'
   const videoRef = useRef<HTMLVideoElement>(null)
   const pendingSeek = useRef<number | null>(null)
   const playRequest = useRef(0)
@@ -120,7 +122,7 @@ export function InstallationVideo() {
         </div>
         <a
           className='video-guide-link'
-          href='https://docs.beiapi.cn/guide/codexbei'
+          href={guideUrl}
           target='_blank'
           rel='noopener noreferrer'
         >

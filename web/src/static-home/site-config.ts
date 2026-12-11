@@ -18,6 +18,13 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import logo from '@/assets/brand/beiapi.svg'
 
+export const downloadPageUrl = 'https://codexbei.xiaobeiapi.com/downloads/'
+
+export const installationGuideUrl = 'https://docs.beiapi.top/guide/codexbei'
+
+export const homepageVideoUrl =
+  'https://assets.xiaobeiapi.com/videos/codexbei-4k.mp4'
+
 export function useSystemConfig() {
   return {
     systemName: '小北科研API',

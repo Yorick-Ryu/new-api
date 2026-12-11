@@ -109,9 +109,10 @@ const commissionLadderBars = [
   { id: 'tier-5', height: 1, opacity: 1 },
 ] as const
 
-export function BeiAPIHome() {
+export function BeiAPIHome(props: { videoUrl?: string; guideUrl?: string }) {
   const { t } = useTranslation()
   const { systemName } = useSystemConfig()
+  const guideUrl = props.guideUrl ?? 'https://docs.beiapi.cn/guide/codexbei'
   const mainRef = useRef<HTMLElement>(null)
   const [activeSetupStep, setActiveSetupStep] = useState(0)
   const [modal, setModal, modalHandlers] = useDialogState<
@@ -189,7 +190,7 @@ export function BeiAPIHome() {
               >
                 <a
                   className='hero-shortcut'
-                  href='https://docs.beiapi.cn/guide/codexbei'
+                  href={guideUrl}
                   target='_blank'
                   rel='noopener noreferrer'
                 >
@@ -224,7 +225,7 @@ export function BeiAPIHome() {
               className='hero-visual hero-enter hero-enter-visual'
               aria-label={t('Codex installation video')}
             >
-              <InstallationVideo />
+              <InstallationVideo src={props.videoUrl} guideUrl={guideUrl} />
             </div>
           </div>
           <section
@@ -408,7 +409,7 @@ export function BeiAPIHome() {
                   role='link'
                   render={
                     <a
-                      href='https://docs.beiapi.cn/guide/codexbei'
+                      href={guideUrl}
                       target='_blank'
                       rel='noopener noreferrer'
                     />
