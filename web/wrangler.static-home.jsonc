@@ -2,6 +2,9 @@
   "name": "xiaobeiapi-homepage",
   "compatibility_date": "2026-12-11",
   "workers_dev": true,
+  "routes": [
+    { "pattern": "xiaobeiapi.com", "custom_domain": true }
+  ],
   "assets": {
     "directory": "./dist/static-home",
     "not_found_handling": "404-page"
