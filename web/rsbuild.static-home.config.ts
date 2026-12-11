@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { defineConfig } from '@rsbuild/core'
+import { defineConfig, rspack } from '@rsbuild/core'
 import { pluginReact } from '@rsbuild/plugin-react'
 import { pluginTailwindcss } from '@rsbuild/plugin-tailwindcss'
 
@@ -31,10 +31,22 @@ export default defineConfig({
   source: { entry: { index: './src/static-home/index.tsx' } },
   resolve: {
     alias: {
-      '@/hooks/use-system-config$': siteConfig,
-      '@/hooks/use-status$': siteConfig,
-      '@tanstack/react-router$': path.join(web, 'src/static-home/link.tsx'),
       '@': path.join(web, 'src'),
+    },
+  },
+  tools: {
+    rspack: {
+      plugins: [
+        // Replace the console modules before TypeScript resolves the @/ alias.
+        new rspack.NormalModuleReplacementPlugin(
+          /^@\/hooks\/use-(system-config|status)$/,
+          siteConfig
+        ),
+        new rspack.NormalModuleReplacementPlugin(
+          /^@tanstack\/react-router$/,
+          path.join(web, 'src/static-home/link.tsx')
+        ),
+      ],
     },
   },
   html: {
