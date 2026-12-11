@@ -54,7 +54,7 @@ export function Header() {
         )}
       >
         <nav
-          aria-label={t('Navigation')}
+          aria-label={t('Navigation', { defaultValue: '主导航' })}
           className={cn(
             'flex flex-wrap items-center justify-between gap-x-2 transition-all duration-700 lg:flex-nowrap',
             scrolled
@@ -85,6 +85,7 @@ export function Header() {
             <Button
               size='sm'
               className='h-8 rounded-lg px-3.5 text-xs font-medium'
+              role='link'
               render={<Link to='/sign-in' />}
             >
               {t('Sign in')}

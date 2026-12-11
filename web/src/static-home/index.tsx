@@ -30,9 +30,10 @@ import { Header } from './header'
 
 await i18next.use(initReactI18next).init({
   lng: 'zhCN',
-  resources: { zhCN: { translation: zh } },
+  resources: { zhCN: zh },
   interpolation: { escapeValue: false },
   keySeparator: false,
+  nsSeparator: false,
 })
 
 const root = document.querySelector('#root')
