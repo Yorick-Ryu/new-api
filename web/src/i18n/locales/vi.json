@@ -8876,7 +8876,7 @@
     "academicSkills.guide.firstRunLabel": "First-time setup command",
     "academicSkills.guide.usagePromptLabel": "Usage prompt",
     "academicSkills.guide.setupInstruction": "Please read https://beiapi.top/beiapi-home/setup.md and follow the guide to connect {{tool}} to BeiAPI.",
-    "academicSkills.guide.usagePrompt": "Please inspect the README of {{repo}}, confirm compatibility and installation steps for {{tool}}, and demonstrate a research workflow using one of its skills.",
+    "academicSkills.guide.usagePrompt": "Please inspect the README of {{repo}}, confirm compatibility and installation steps, and demonstrate a research workflow using one of its skills.",
     "academicSkills.guide.fullSetupGuide": "Full Setup Guide",
     "academicSkills.guide.startNow": "Get Started",
     "academicSkills.compare.maxLimit": "Compare up to {{max}} repositories",

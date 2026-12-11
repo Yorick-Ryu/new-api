@@ -63,28 +63,31 @@ export function SkillsTable(props: SkillsTableProps) {
 
   return (
     <div className='bg-card overflow-hidden rounded-lg border'>
-      <Table aria-label={t('academicSkills.table.ariaLabel')}>
+      <Table
+        className='w-full table-auto'
+        aria-label={t('academicSkills.table.ariaLabel')}
+      >
         <TableHeader>
           <TableRow className='bg-muted/40 hover:bg-muted/40'>
-            <TableHead className='w-16 py-3 pl-4 pr-3 sm:pl-5'>
+            <TableHead className='w-[1%] py-3 pr-3.5 pl-4 text-center whitespace-nowrap'>
               {t('academicSkills.table.rank')}
             </TableHead>
-            <TableHead className='min-w-[280px] px-4 py-3'>
+            <TableHead className='min-w-[240px] px-3.5 py-3 text-left'>
               {t('academicSkills.table.repository')}
             </TableHead>
-            <TableHead className='w-32 px-4 py-3 text-right'>
+            <TableHead className='w-[1%] px-3.5 py-3 text-right whitespace-nowrap'>
               {t('academicSkills.table.stars')}
             </TableHead>
-            <TableHead className='w-28 px-4 py-3'>
+            <TableHead className='w-[1%] px-3.5 py-3 text-center whitespace-nowrap'>
               {t('academicSkills.table.trend7d')}
             </TableHead>
-            <TableHead className='w-24 py-3 pl-4 pr-5 text-right'>
+            <TableHead className='w-[1%] px-3.5 py-3 text-right whitespace-nowrap'>
               {t('academicSkills.table.skills')}
             </TableHead>
-            <TableHead className='w-32 py-3 pl-5 pr-4'>
+            <TableHead className='w-[1%] px-3.5 py-3 text-center whitespace-nowrap'>
               {t('academicSkills.table.lastPush')}
             </TableHead>
-            <TableHead className='w-36 py-3 pl-4 pr-4 text-right whitespace-nowrap sm:pr-5'>
+            <TableHead className='w-[1%] py-3 pr-4 pl-3.5 text-right whitespace-nowrap'>
               {t('academicSkills.table.actions')}
             </TableHead>
           </TableRow>
@@ -111,9 +114,9 @@ export function SkillsTable(props: SkillsTableProps) {
                   if (window.getSelection()?.toString()) return
                   props.onSelectRepo(repo.repo)
                 }}
-                className='cursor-pointer align-top'
+                className='cursor-pointer align-middle'
               >
-                <TableCell className='py-3.5 pl-4 pr-3 sm:pl-5'>
+                <TableCell className='w-[1%] py-3.5 pr-3.5 pl-4 text-center whitespace-nowrap'>
                   <span
                     className={cn(
                       'font-mono text-xs font-semibold tabular-nums',
@@ -126,7 +129,7 @@ export function SkillsTable(props: SkillsTableProps) {
                   </span>
                 </TableCell>
 
-                <TableCell className='px-4 py-3.5 whitespace-normal'>
+                <TableCell className='px-3.5 py-3.5 text-left whitespace-normal'>
                   <div className='space-y-1.5'>
                     <button
                       type='button'
@@ -149,7 +152,7 @@ export function SkillsTable(props: SkillsTableProps) {
                   </div>
                 </TableCell>
 
-                <TableCell className='px-4 py-3.5 text-right'>
+                <TableCell className='w-[1%] px-3.5 py-3.5 text-right whitespace-nowrap'>
                   <div
                     className='flex flex-col items-end font-mono tabular-nums'
                     title={t('academicSkills.metrics.delta1dTooltip', {
@@ -170,25 +173,27 @@ export function SkillsTable(props: SkillsTableProps) {
                   </div>
                 </TableCell>
 
-                <TableCell className='px-4 py-3.5'>
-                  <Sparkline
-                    points={props.seriesByRepo.get(repo.repo)}
-                    snapshotDay={props.snapshotDay}
-                  />
+                <TableCell className='w-[1%] px-3.5 py-3.5 text-center whitespace-nowrap'>
+                  <div className='flex items-center justify-center'>
+                    <Sparkline
+                      points={props.seriesByRepo.get(repo.repo)}
+                      snapshotDay={props.snapshotDay}
+                    />
+                  </div>
                 </TableCell>
 
-                <TableCell className='py-3.5 pl-4 pr-5 text-right font-mono text-xs tabular-nums'>
+                <TableCell className='w-[1%] px-3.5 py-3.5 text-right font-mono text-xs whitespace-nowrap tabular-nums'>
                   {repo.skills_count != null
                     ? formatNumber(repo.skills_count, locale)
                     : '—'}
                 </TableCell>
 
-                <TableCell className='text-muted-foreground py-3.5 pl-5 pr-4 font-mono text-xs whitespace-nowrap tabular-nums'>
+                <TableCell className='text-muted-foreground w-[1%] px-3.5 py-3.5 text-center font-mono text-xs whitespace-nowrap tabular-nums'>
                   {repo.last_push_date || '—'}
                 </TableCell>
 
-                <TableCell className='py-3.5 pl-4 pr-4 whitespace-nowrap sm:pr-5'>
-                  <div className='flex items-center justify-end gap-3'>
+                <TableCell className='w-[1%] py-3.5 pr-4 pl-3.5 text-right whitespace-nowrap [&:has([role=checkbox])]:pr-4'>
+                  <div className='flex items-center justify-end gap-2.5'>
                     <Button
                       type='button'
                       size='icon'

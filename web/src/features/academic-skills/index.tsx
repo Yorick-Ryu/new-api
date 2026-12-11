@@ -139,7 +139,7 @@ export function AcademicSkills() {
 
         <PageTransition
           className={cn(
-            'relative mx-auto w-full max-w-[1800px] px-3 pt-16 pb-8 sm:px-6 sm:pt-20 sm:pb-10 xl:px-8',
+            'relative mx-auto w-full max-w-[1400px] px-3 pt-16 pb-8 sm:px-6 sm:pt-20 sm:pb-10 xl:px-8',
             state.compareRepos.length > 0 && 'pb-28 sm:pb-28'
           )}
         >
