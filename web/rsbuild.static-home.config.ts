@@ -56,6 +56,5 @@ export default defineConfig({
   server: { publicDir: false },
   output: {
     distPath: { root: 'dist/static-home' },
-    copy: [{ from: 'public/beiapi-home/assets', to: 'beiapi-home/assets' }],
   },
 })
