@@ -71,4 +71,4 @@ export const UPSTREAM_REPO_URL =
   'https://github.com/kael-odin/awesome-academic-research-skills'
 export const UPSTREAM_SITE_URL =
   'https://kael-odin.github.io/awesome-academic-research-skills/'
-export const SETUP_GUIDE_URL = '/beiapi-home/setup.md'
+export const SETUP_GUIDE_URL = 'https://docs.beiapi.top'

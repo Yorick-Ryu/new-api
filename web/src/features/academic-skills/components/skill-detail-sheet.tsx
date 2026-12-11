@@ -18,7 +18,6 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { Link } from '@tanstack/react-router'
 import { ArrowRight, ExternalLink, Sparkles } from 'lucide-react'
-import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
@@ -31,7 +30,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
 
@@ -53,8 +51,6 @@ interface SkillDetailSheetProps {
   seriesByRepo: Map<string, HistoryPoint[]>
   onOpenChange: (open: boolean) => void
 }
-
-type GuideTool = 'claude-code' | 'codex'
 
 interface CodeSnippetProps {
   label: string
@@ -95,19 +91,6 @@ export function SkillDetailSheet(props: SkillDetailSheetProps) {
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
 
   const repo = props.repo
-  const defaultTool: GuideTool =
-    repo &&
-    Array.isArray(repo.agents) &&
-    repo.agents.includes('codex') &&
-    !repo.agents.includes('claude-code')
-      ? 'codex'
-      : 'claude-code'
-
-  const [activeTool, setActiveTool] = useState<GuideTool>(defaultTool)
-
-  useEffect(() => {
-    setActiveTool(defaultTool)
-  }, [defaultTool, repo?.repo])
 
   if (!repo) return null
 
@@ -151,34 +134,9 @@ export function SkillDetailSheet(props: SkillDetailSheetProps) {
     },
   ]
 
-  const renderGuideTab = (tool: GuideTool) => {
-    const toolName = tool === 'claude-code' ? 'Claude Code' : 'Codex'
-    const cliCmd = tool === 'claude-code' ? 'claude' : 'codex'
-    const setupInstruction = t('academicSkills.guide.setupInstruction', {
-      tool: toolName,
-    })
-    const firstRunCommand = `${cliCmd} '${setupInstruction}'`
-    const usagePrompt = t('academicSkills.guide.usagePrompt', {
-      repo: repo.repo,
-      tool: toolName,
-    })
-
-    return (
-      <div className='space-y-3 pt-2'>
-        <p className='text-muted-foreground text-xs leading-relaxed'>
-          {t('academicSkills.guide.description', { tool: toolName })}
-        </p>
-        <CodeSnippet
-          label={t('academicSkills.guide.firstRunLabel')}
-          value={firstRunCommand}
-        />
-        <CodeSnippet
-          label={t('academicSkills.guide.usagePromptLabel')}
-          value={usagePrompt}
-        />
-      </div>
-    )
-  }
+  const usagePrompt = t('academicSkills.guide.usagePrompt', {
+    repo: repo.repo,
+  })
 
   return (
     <Sheet open={Boolean(repo)} onOpenChange={props.onOpenChange}>
@@ -367,31 +325,12 @@ export function SkillDetailSheet(props: SkillDetailSheetProps) {
               {t('academicSkills.guide.title')}
             </h3>
 
-            <Tabs
-              value={activeTool}
-              onValueChange={(value) => {
-                if (value === 'claude-code' || value === 'codex') {
-                  setActiveTool(value)
-                }
-              }}
-            >
-              <TabsList>
-                <TabsTrigger value='claude-code' className='gap-1.5'>
-                  <PlatformIcon platform='claude-code' size={14} />
-                  <span>Claude Code</span>
-                </TabsTrigger>
-                <TabsTrigger value='codex' className='gap-1.5'>
-                  <PlatformIcon platform='codex' size={14} />
-                  <span>Codex</span>
-                </TabsTrigger>
-              </TabsList>
-              <TabsContent value='claude-code'>
-                {renderGuideTab('claude-code')}
-              </TabsContent>
-              <TabsContent value='codex'>{renderGuideTab('codex')}</TabsContent>
-            </Tabs>
+            <CodeSnippet
+              label={t('academicSkills.guide.usagePromptLabel')}
+              value={usagePrompt}
+            />
 
-            <div className='flex flex-wrap items-center gap-2 pt-2'>
+            <div className='flex flex-wrap items-center gap-2 pt-1'>
               <Button
                 size='sm'
                 variant='outline'

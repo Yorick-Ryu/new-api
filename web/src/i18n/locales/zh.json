@@ -9045,7 +9045,7 @@
     "academicSkills.guide.firstRunLabel": "首次接入命令",
     "academicSkills.guide.usagePromptLabel": "使用提示词",
     "academicSkills.guide.setupInstruction": "请阅读 https://beiapi.top/beiapi-home/setup.md，按指南帮我将 {{tool}} 接入小北科研API。",
-    "academicSkills.guide.usagePrompt": "请查看 {{repo}} 的 README，确认与 {{tool}} 的兼容性和安装步骤，并演示如何用其中一个 Skill 完成科研任务。",
+    "academicSkills.guide.usagePrompt": "请查看 {{repo}} 的 README，确认兼容性和安装步骤，并演示如何用其中一个 Skill 完成科研任务。",
     "academicSkills.guide.fullSetupGuide": "完整配置指南",
     "academicSkills.guide.startNow": "开始接入",
     "academicSkills.compare.maxLimit": "最多可对比 {{max}} 个仓库",
