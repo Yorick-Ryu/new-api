@@ -103,7 +103,7 @@ export function DesktopSetupCard() {
 
       <a
         className={buttonVariants({ size: 'sm', className: 'mt-auto w-full' })}
-        href='https://codexbei.beiapi.cn/'
+        href='https://codexbei.beiapi.top/'
         target='_blank'
         rel='noopener noreferrer'
       >

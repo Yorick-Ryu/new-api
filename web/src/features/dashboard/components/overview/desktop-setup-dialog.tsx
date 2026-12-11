@@ -52,7 +52,7 @@ import { SetupAgentSelect, SetupModelSelect } from './desktop-setup-selectors'
 export type SetupDownload = { label: string; url: string }
 
 function setupDownloads(): SetupDownload[] {
-  const downloadBase = 'https://codexbei.beiapi.cn/downloads/latest'
+  const downloadBase = 'https://codexbei.beiapi.top/downloads/latest'
   const candidates = [
     {
       label: 'Windows x64',
@@ -571,7 +571,7 @@ export function DesktopSetupDialog(props: {
                     components={{
                       download: (
                         <a
-                          href='https://codexbei.beiapi.cn/'
+                          href='https://codexbei.beiapi.top/'
                           target='_blank'
                           rel='noopener noreferrer'
                           className='text-primary focus-visible:ring-ring rounded-sm underline underline-offset-2 outline-none focus-visible:ring-2'

@@ -581,7 +581,7 @@ it('uses stable latest-version links for all CodexBei installers when download U
   for (const [label, file] of expected) {
     const link = screen.getByRole('link', { name: label })
     expect(link.getAttribute('href')).toBe(
-      `https://codexbei.beiapi.cn/downloads/latest/${file}`
+      `https://codexbei.beiapi.top/downloads/latest/${file}`
     )
     expect(link.getAttribute('rel')).toBe('noopener noreferrer')
   }
@@ -975,7 +975,7 @@ it('uses matching typography and section spacing for setup guidance and the laun
   const download = within(status).getByRole('link', {
     name: 'Download and install',
   })
-  expect(download.getAttribute('href')).toBe('https://codexbei.beiapi.cn/')
+  expect(download.getAttribute('href')).toBe('https://codexbei.beiapi.top/')
   expect(download.getAttribute('target')).toBe('_blank')
   expect(download.getAttribute('rel')).toContain('noopener')
   expect(status.textContent).toBe(
