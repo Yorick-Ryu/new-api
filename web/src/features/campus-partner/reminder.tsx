@@ -24,7 +24,7 @@ import { useTranslation } from 'react-i18next'
 import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
 
-import { campusPost, campusSite, useCampusAction } from './api'
+import { campusPost, useCampusAction, useCampusStatus } from './api'
 
 export function CampusReminder() {
   const { t } = useTranslation()
@@ -42,8 +42,9 @@ export function CampusReminder() {
   })
   const join = useCampusAction(() => campusPost('self/join'))
   const requestReminder = reminder.mutate
+  const status = useCampusStatus()
   const eligible =
-    campusSite() &&
+    status.data?.enabled === true &&
     location.pathname === '/dashboard/overview' &&
     !location.searchStr
   useEffect(() => {

@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import axios from 'axios'
 
-import { invitationCode } from '@/features/campus-partner/storage'
+import { campusInvitationForAuth } from '@/features/campus-partner/api'
 import { api, refreshAuthentication, type RefreshOutcome } from '@/lib/api'
 import { AuthOperationError } from '@/lib/secure-verification'
 import {
@@ -186,7 +186,7 @@ export async function createOAuthAuthorization(
       intent,
       aff: aff || undefined,
       campus_code:
-        intent === 'login' ? invitationCode() || undefined : undefined,
+        intent === 'login' ? await campusInvitationForAuth() : undefined,
       scope: operation?.scope,
       ...(operation?.context ? { context: operation.context } : {}),
     },
@@ -229,7 +229,7 @@ export async function createOAuthFlow(
 // WeChat login by authorization code
 export async function wechatLoginByCode(code: string): Promise<ApiResponse> {
   const res = await api.get('/api/oauth/wechat', {
-    params: { code, campus_code: invitationCode() || undefined },
+    params: { code, campus_code: await campusInvitationForAuth() },
   })
   return res.data
 }
@@ -255,7 +255,7 @@ export async function telegramLogin(
 export async function register(payload: RegisterPayload): Promise<ApiResponse> {
   const res = await api.post(
     `/api/user/register`,
-    { ...payload, campus_code: invitationCode() || undefined },
+    { ...payload, campus_code: await campusInvitationForAuth() },
     {
       params: { turnstile: payload.turnstile ?? '' },
     }

@@ -28,6 +28,10 @@ function renderCoupon(state: string) {
   const client = new QueryClient({
     defaultOptions: { queries: { staleTime: Infinity } },
   })
+  client.setQueryData(['campus', 'status'], {
+    site_allowed: true,
+    enabled: true,
+  })
   client.setQueryData(['campus', 'overview'], {
     member: { coupon_state: state, coupon_trade: 'pending-order' },
   })

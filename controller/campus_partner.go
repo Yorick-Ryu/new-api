@@ -14,20 +14,48 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
 	cp "github.com/QuantumNous/new-api/pkg/campuspartner"
+	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/gin-gonic/gin"
 )
 
 // Host is supplied by the same-origin business ingress, which must preserve
 // the original site. Never use a return URL, callback host or body parameter.
 func CampusMainSite(c *gin.Context) bool {
+	_, allowed := campusSite(c)
+	return allowed
+}
+
+func campusSite(c *gin.Context) (string, bool) {
 	host := strings.ToLower(c.Request.Host)
 	if parsed, _, err := net.SplitHostPort(host); err == nil {
 		host = parsed
 	}
-	if host == "beiapi.cn" || host == "www.beiapi.cn" {
-		return true
+	common.OptionMapRWMutex.RLock()
+	siteAddress, siteAllowedOrigins := system_setting.SiteAddress, system_setting.SiteAllowedOrigins
+	common.OptionMapRWMutex.RUnlock()
+	siteOrigin, _ := common.NormalizeOrigin(siteAddress)
+	if origin, err := url.Parse(siteOrigin); err == nil && origin.Hostname() != "" {
+		siteHost := strings.ToLower(origin.Hostname())
+		if host == siteHost {
+			return siteOrigin, true
+		}
+		if strings.TrimPrefix(host, "www.") == strings.TrimPrefix(siteHost, "www.") {
+			origins, _ := system_setting.ParseSiteOrigins(siteAllowedOrigins)
+			for _, allowed := range origins {
+				allowedOrigin, err := url.Parse(allowed)
+				if err == nil && host == allowedOrigin.Hostname() {
+					return siteOrigin, true
+				}
+			}
+		}
 	}
-	return os.Getenv("CAMPUS_PARTNER_LOCAL") == "1" && (host == "localhost" || host == "127.0.0.1" || host == "::1")
+	// Additional campaign hosts can preserve existing links during site migrations.
+	for alias := range strings.SplitSeq(os.Getenv("CAMPUS_PARTNER_HOST_ALIASES"), ",") {
+		if host != "" && strings.EqualFold(host, strings.TrimSpace(alias)) {
+			return siteOrigin, true
+		}
+	}
+	return siteOrigin, os.Getenv("CAMPUS_PARTNER_LOCAL") == "1" && (host == "localhost" || host == "127.0.0.1" || host == "::1")
 }
 func CampusSiteGuard(c *gin.Context) {
 	if !CampusMainSite(c) {
@@ -39,12 +67,17 @@ func CampusSiteGuard(c *gin.Context) {
 
 // CampusStatus exposes only campaign availability to unauthenticated registration.
 func CampusStatus(c *gin.Context) {
+	siteOrigin, allowed := campusSite(c)
+	if !allowed {
+		common.ApiSuccess(c, gin.H{"site_allowed": false, "enabled": false})
+		return
+	}
 	config, err := model.CampusGetConfig()
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	common.ApiSuccess(c, gin.H{"enabled": config.Enabled})
+	common.ApiSuccess(c, gin.H{"site_allowed": true, "enabled": config.Enabled, "invitation_origin": siteOrigin})
 }
 func CampusInvite(c *gin.Context) {
 	name, err := model.CampusValidateCode(strings.TrimSpace(c.Param("code")))

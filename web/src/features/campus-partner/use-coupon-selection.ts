@@ -18,12 +18,14 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useState } from 'react'
 
-import { campusSite, useCampus } from './api'
+import { useCampus, useCampusStatus } from './api'
 
 export function useCouponSelection() {
   const overview = useCampus()
+  const status = useCampusStatus()
   const [choice, setChoice] = useState<boolean | null>(null)
   const available =
-    campusSite() && overview.data?.member.coupon_state === 'available'
+    status.data?.site_allowed === true &&
+    overview.data?.member.coupon_state === 'available'
   return [available && (choice ?? true), setChoice] as const
 }

@@ -40,12 +40,13 @@ import { InvitationField } from './forms'
 
 export function PartnerInvitation(props: {
   data: Overview
+  invitationOrigin: string
   pending: boolean
   onJoin: () => void
 }): ReactElement {
   const { t } = useTranslation()
   const [bindOpen, setBindOpen] = useState(false)
-  const link = `https://beiapi.cn/i/${props.data.member.code}`
+  const link = `${props.invitationOrigin}/i/${props.data.member.code}`
   let bindingUnavailable = ''
   if (!props.data.can_bind) {
     if (props.data.member.inviter_id > 0) {

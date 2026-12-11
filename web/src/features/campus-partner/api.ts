@@ -16,14 +16,20 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 
 import { api } from '@/lib/api'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
-import { campusSite } from './storage'
+import { invitationCode } from './storage'
 
-export { campusSite, invitationCode } from './storage'
+export { invitationCode } from './storage'
+
 export type TierRule = { name?: string; floor_cents: number; rate_bps: number }
 export type PlanRate = { plan_id: number; rate_bps: number }
 export type PlanOption = {
@@ -104,11 +110,39 @@ export async function campusPost<T>(
   const response = await api.post(`/api/campus/${path}`, body)
   return requireServerSuccess(response.data).data as T
 }
+function getCampusStatus() {
+  return campusGet<{
+    site_allowed: boolean
+    enabled: boolean
+    invitation_origin?: string
+  }>('status')
+}
+
+export const campusStatusQueryOptions = queryOptions({
+  queryKey: ['campus', 'status'],
+  queryFn: getCampusStatus,
+  retry: false,
+  staleTime: 30_000,
+  meta: { errorToast: false, errorRedirect: false },
+})
+
+export function useCampusStatus() {
+  return useQuery(campusStatusQueryOptions)
+}
+
+export async function campusInvitationForAuth() {
+  const code = invitationCode()
+  if (!code) return undefined
+  const status = await getCampusStatus()
+  return status.site_allowed && status.enabled ? code : undefined
+}
+
 export function useCampus() {
+  const status = useCampusStatus()
   return useQuery({
     queryKey: ['campus', 'overview'],
     queryFn: () => campusGet<Overview>('self'),
-    enabled: campusSite(),
+    enabled: status.data?.site_allowed === true,
     refetchOnWindowFocus: true,
     // Navigation hides an unavailable campaign; the page has its own retry UI.
     meta: { errorToast: false, errorRedirect: false },

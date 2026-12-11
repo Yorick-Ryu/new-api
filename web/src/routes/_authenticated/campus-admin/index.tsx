@@ -19,13 +19,16 @@ For commercial licensing, please contact support@quantumnous.com
 import { createFileRoute, redirect, notFound } from '@tanstack/react-router'
 
 import { CampusAdmin } from '@/features/campus-partner/admin'
-import { campusSite } from '@/features/campus-partner/storage'
+import { campusStatusQueryOptions } from '@/features/campus-partner/api'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
 export const Route = createFileRoute('/_authenticated/campus-admin/')({
-  beforeLoad: () => {
-    if (!campusSite()) throw notFound()
+  beforeLoad: async ({ context }) => {
+    const status = await context.queryClient.ensureQueryData(
+      campusStatusQueryOptions
+    )
+    if (!status.site_allowed) throw notFound()
     if ((useAuthStore.getState().auth.user?.role || 0) < ROLE.ADMIN) {
       throw redirect({ to: '/403' })
     }
