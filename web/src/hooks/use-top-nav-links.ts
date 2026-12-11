@@ -79,6 +79,9 @@ export function useTopNavLinks(): TopNavLink[] {
     links.push({ title: t('Model Square'), href: '/pricing', requiresAuth })
   }
 
+  // Academic Skills Hub
+  links.push({ title: t('Academic Skills Hub'), href: '/skills' })
+
   const plans = modules.plans
   if (status && plans.enabled) {
     const requiresAuth = plans.requireAuth && !isAuthed
