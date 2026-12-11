@@ -47,7 +47,7 @@ import {
 import { useTranslation } from 'react-i18next'
 
 import type { SidebarBadges, SidebarData } from '@/components/layout/types'
-import { campusSite, useCampus } from '@/features/campus-partner/api'
+import { useCampusStatus } from '@/features/campus-partner/api'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -60,7 +60,8 @@ import { useAuthStore } from '@/stores/auth-store'
 export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
   const { t } = useTranslation()
   const role = useAuthStore((state) => state.auth.user?.role)
-  const campus = useCampus()
+  const campus = useCampusStatus()
+  const campusSiteAllowed = campus.data?.site_allowed === true
 
   return {
     navGroups: [
@@ -78,7 +79,7 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             url: '/image-studio',
             icon: ImagePlus,
           },
-          ...(campusSite() && campus.isSuccess && campus.data.enabled
+          ...(campusSiteAllowed && campus.isSuccess && campus.data.enabled
             ? [
                 {
                   title: t('Campus Partner'),
@@ -205,7 +206,7 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             url: '/redemption-codes',
             icon: Ticket,
           },
-          ...(campusSite()
+          ...(campusSiteAllowed
             ? [
                 {
                   title: t('Partners'),

@@ -16,10 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-export const campusSite = () =>
-  ['beiapi.cn', 'www.beiapi.cn', 'localhost', '127.0.0.1'].includes(
-    window.location.hostname
-  )
 export function invitationCode() {
-  return campusSite() ? sessionStorage.getItem('campus-invitation') || '' : ''
+  return sessionStorage.getItem('campus-invitation') || ''
 }

@@ -71,7 +71,10 @@ function sidebarFor(admin?: object, user?: object, canConfigure = true) {
     defaultOptions: { queries: { retry: false } },
   })
   client.setQueryDefaults(['campus'], { staleTime: Infinity })
-  client.setQueryData(['campus', 'overview'], { enabled: false })
+  client.setQueryData(['campus', 'status'], {
+    site_allowed: true,
+    enabled: false,
+  })
   client.setQueryData(['status'], {
     SidebarModulesAdmin: admin ? JSON.stringify(admin) : '',
   })

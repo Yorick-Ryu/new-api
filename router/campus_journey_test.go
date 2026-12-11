@@ -100,8 +100,9 @@ func newCampusJourney(t *testing.T, dialect string) *campusJourney {
 	campusFixtureValue(t, &operation_setting.EpayId, "journey-merchant")
 	campusFixtureValue(t, &operation_setting.EpayKey, common.GetRandomString(48))
 	campusFixtureValue(t, &operation_setting.PayMethods, []map[string]string{{"type": "alipay", "name": "Alipay"}})
-	campusFixtureValue(t, &system_setting.SiteAddress, "https://beiapi.cn")
-	campusFixtureValue(t, &system_setting.SiteAllowedOrigins, "https://novapi.cn,https://www.beiapi.cn")
+	campusFixtureValue(t, &system_setting.SiteAddress, "https://beiapi.top")
+	campusFixtureValue(t, &system_setting.SiteAllowedOrigins, "https://novapi.cn,https://www.beiapi.top")
+	t.Setenv("CAMPUS_PARTNER_HOST_ALIASES", "beiapi.cn,www.beiapi.cn")
 	campusFixtureValue(t, &system_setting.ServerAddress, "https://beiapi.cn")
 	payment := operation_setting.GetPaymentSetting()
 	previousPayment := *payment
@@ -164,7 +165,7 @@ func (j *campusJourney) request(client campusClient, method, path string, body a
 	}
 	req := httptest.NewRequest(method, path, strings.NewReader(string(encoded)))
 	req.Header.Set("Content-Type", contentType)
-	req.Header.Set("Origin", "https://beiapi.cn")
+	req.Header.Set("Origin", req.URL.Scheme+"://"+req.URL.Host)
 	if client.token != "" {
 		req.Header.Set("Authorization", "Bearer "+client.token)
 		req.Header.Set("X-Auth-Session", client.sid)
@@ -206,7 +207,7 @@ func (j *campusJourney) register(t *testing.T, username, code string) campusClie
 	email := username + "@example.test"
 	verification := common.GetRandomString(12)
 	common.RegisterVerificationCodeWithKey(email, verification, common.EmailVerificationPurpose)
-	j.api(t, campusClient{}, "POST", "/api/user/register", map[string]string{"username": username, "password": j.password, "email": email, "verification_code": verification, "campus_code": code}, true, nil)
+	j.api(t, campusClient{}, "POST", "https://beiapi.top/api/user/register", map[string]string{"username": username, "password": j.password, "email": email, "verification_code": verification, "campus_code": code}, true, nil)
 	return j.login(t, username)
 }
 
@@ -267,7 +268,7 @@ func TestCampusHTTPJourney(t *testing.T) {
 			j.api(t, partner, "POST", "/api/campus/self/join", gin.H{}, false, nil)
 			j.api(t, j.admin, "PUT", "/api/campus/admin/config", gin.H{"enabled": true}, true, nil)
 			var member model.CampusMember
-			j.api(t, partner, "POST", "/api/campus/self/join", gin.H{}, true, &member)
+			j.api(t, partner, "POST", "https://beiapi.top/api/campus/self/join", gin.H{}, true, &member)
 			require.Len(t, member.Code, 6)
 			buyer := j.register(t, "journey-buyer", strings.ToLower(member.Code))
 			stranger := j.register(t, "journey-stranger", "")
@@ -279,7 +280,7 @@ func TestCampusHTTPJourney(t *testing.T) {
 				assert.Equal(t, partner.id, overview.Member.InviterID)
 				assert.Equal(t, "available", overview.Member.CouponState)
 				assert.EqualValues(t, 1, j.overview(t, partner).Invited)
-				j.api(t, buyer, "POST", "/api/campus/self/bind", gin.H{"code": member.Code}, true, nil)
+				j.api(t, buyer, "POST", "https://www.beiapi.top/api/campus/self/bind", gin.H{"code": member.Code}, true, nil)
 				j.api(t, partner, "POST", "/api/campus/self/bind", gin.H{"code": member.Code}, false, nil)
 				assert.Equal(t, 401, j.request(campusClient{}, "GET", "/api/campus/self", nil).Code)
 				assert.Equal(t, 403, j.request(buyer, "PUT", "/api/campus/admin/config", gin.H{"enabled": false}).Code)
@@ -789,10 +790,11 @@ func TestCampusPublicStatus(t *testing.T) {
 		}
 		require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
 		assert.True(t, response.Success)
-		assert.Equal(t, map[string]any{"enabled": enabled}, response.Data)
+		assert.Equal(t, map[string]any{"enabled": enabled, "site_allowed": true, "invitation_origin": "https://beiapi.top"}, response.Data)
 	}
 	req := httptest.NewRequest(http.MethodGet, "https://novapi.cn/api/campus/status", nil)
 	recorder := httptest.NewRecorder()
 	j.engine.ServeHTTP(recorder, req)
 	assert.Equal(t, http.StatusOK, recorder.Code)
+	assert.JSONEq(t, `{"data":{"enabled":false,"site_allowed":false},"message":"","success":true}`, recorder.Body.String())
 }

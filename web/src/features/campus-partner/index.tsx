@@ -35,7 +35,7 @@ import { formatNumber } from '@/lib/format'
 import {
   payoutWindow,
   campusPost,
-  campusSite,
+  useCampusStatus,
   useCampus,
   useCampusAction,
 } from './api'
@@ -50,6 +50,7 @@ import { CampusRecords } from './records'
 export function CampusPartner(): ReactElement {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const status = useCampusStatus()
   const overview = useCampus()
   const [recordsTab, setRecordsTab] = useState<string | number>('invitations')
   const [withdraw, setWithdraw] = useState(false)
@@ -61,7 +62,13 @@ export function CampusPartner(): ReactElement {
       request_id: requestID,
     })
   )
-  if (!campusSite()) return <ErrorState title={t('Page not found')} />
+  if (status.isPending) return <LoadingState />
+  if (status.isError) {
+    return <ErrorState onRetry={() => void status.refetch()} />
+  }
+  if (!status.data.site_allowed) {
+    return <ErrorState title={t('Page not found')} />
+  }
   if (overview.isPending) return <LoadingState />
   if (overview.isError || !overview.data) {
     return <ErrorState onRetry={() => void overview.refetch()} />
@@ -97,6 +104,9 @@ export function CampusPartner(): ReactElement {
         >
           <PartnerInvitation
             data={data}
+            invitationOrigin={
+              status.data.invitation_origin || window.location.origin
+            }
             pending={join.isPending}
             onJoin={() => join.mutate()}
           />

@@ -47,13 +47,19 @@ afterEach(() => {
 function renderPage(
   page: ReactNode,
   overrides: Partial<Overview> = {},
-  records: Partial<Record<string, CampusRecord[]>> = {}
+  records: Partial<Record<string, CampusRecord[]>> = {},
+  siteAllowed = true
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { staleTime: Infinity, retry: false } },
   })
   clients.push(client)
   client.setQueryData(['status'], { announcements_enabled: false })
+  client.setQueryData(['campus', 'status'], {
+    site_allowed: siteAllowed,
+    enabled: siteAllowed,
+    invitation_origin: 'https://partners.example.test',
+  })
   client.setQueryData(['campus', 'config'], {
     enabled: false,
 
@@ -125,6 +131,13 @@ function renderPage(
     </QueryClientProvider>
   )
 }
+
+test('the partner page is unavailable when the server excludes the current site', async () => {
+  renderPage(<CampusPartner />, {}, {}, false)
+
+  expect(await screen.findByText('Page not found')).toBeVisible()
+  expect(screen.queryByRole('textbox', { name: 'Invitation link' })).toBeNull()
+})
 
 test('administration places campaign status in its own first row inside settings and keeps the shared page gutters', async () => {
   const user = userEvent.setup()
@@ -443,7 +456,7 @@ test('existing invitation controls remain available and positive refund recovery
       .closest('[data-slot="card-content"]')
   ).toHaveClass('space-y-5')
   expect(screen.getByRole('textbox', { name: 'Invitation link' })).toHaveValue(
-    'https://beiapi.cn/i/AB12CD'
+    'https://partners.example.test/i/AB12CD'
   )
   expect(
     screen.getByRole('button', { name: 'Copy invitation link' })

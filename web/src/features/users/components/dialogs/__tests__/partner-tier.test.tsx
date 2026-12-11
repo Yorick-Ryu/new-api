@@ -73,6 +73,10 @@ function renderDialog(overrides = {}, rowMenu = false, loadFailure = false) {
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
   clients.push(client)
+  client.setQueryData(['campus', 'status'], {
+    site_allowed: true,
+    enabled: true,
+  })
   const get = vi.spyOn(api, 'get').mockResolvedValue({
     data: { success: true, data: { ...data, ...overrides } },
   })
@@ -322,6 +326,10 @@ it.each([
       defaultOptions: { queries: { retry: false } },
     })
     clients.push(client)
+    client.setQueryData(['campus', 'status'], {
+      site_allowed: true,
+      enabled: true,
+    })
     vi.spyOn(api, 'get').mockResolvedValue({
       data: { success: true, data: { ...data, joined } },
     })

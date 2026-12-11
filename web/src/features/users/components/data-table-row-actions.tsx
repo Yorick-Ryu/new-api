@@ -48,7 +48,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import type { AdminUserManageAction } from '@/features/auth/secure-verification'
-import { campusSite } from '@/features/campus-partner/storage'
+import { useCampusStatus } from '@/features/campus-partner/api'
 import { UserSubscriptionsDialog } from '@/features/subscriptions/components/dialogs/user-subscriptions-dialog'
 import { hasPermission } from '@/lib/admin-permissions'
 import { handleServerError } from '@/lib/handle-server-error'
@@ -83,8 +83,9 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   const { t } = useTranslation()
   const user = row.original
   const viewer = useAuthStore((state) => state.auth.user)
+  const campus = useCampusStatus()
   const canSetPartnerTier =
-    campusSite() &&
+    campus.data?.site_allowed === true &&
     hasPermission(viewer, 'campus_partner', 'read') &&
     hasPermission(viewer, 'campus_partner', 'write')
   const [partnerTierOpen, setPartnerTierOpen] = useState(false)

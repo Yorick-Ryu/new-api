@@ -54,7 +54,10 @@ beforeEach(() => {
   localStorage.clear()
   vi.stubGlobal('PublicKeyCredential', class {})
   vi.spyOn(api, 'get').mockResolvedValue({
-    data: { success: true, data: { enabled: true, inviter: 'Partner' } },
+    data: {
+      success: true,
+      data: { site_allowed: true, enabled: true, inviter: 'Partner' },
+    },
   })
 })
 afterEach(() => {
@@ -193,7 +196,10 @@ it('prefills the invitation from the URL and includes it in registration storage
   const originalUrl = window.location.href
   window.history.replaceState(null, '', '/?campus=k7mn2r')
   vi.spyOn(api, 'get').mockResolvedValue({
-    data: { success: true, data: { enabled: true, inviter: 'Partner' } },
+    data: {
+      success: true,
+      data: { site_allowed: true, enabled: true, inviter: 'Partner' },
+    },
   })
   try {
     await renderForm('sign-up')
@@ -239,7 +245,7 @@ it.each([false, undefined])(
   'hides the invitation and coupon hint when campaign enabled is %s',
   async (enabled) => {
     vi.spyOn(api, 'get').mockResolvedValue({
-      data: { success: true, data: { enabled } },
+      data: { success: true, data: { site_allowed: true, enabled } },
     })
     await renderForm('sign-up')
     await waitFor(() =>

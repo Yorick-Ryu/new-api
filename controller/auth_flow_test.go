@@ -1125,6 +1125,7 @@ func TestOAuthBindIgnoresLegacyGitHubUsernames(t *testing.T) {
 }
 
 func TestCampusRegistrationPreservesInvitationAndNeverRebindsOAuthLogin(t *testing.T) {
+	setupEpayReturnSettings(t)
 	setupAuthFlowControllerTest(t)
 	db := model.DB
 	require.NoError(t, db.AutoMigrate(&model.TopUp{}, &model.SubscriptionOrder{}, &model.SubscriptionPlan{}, &model.Log{}))
@@ -1249,6 +1250,7 @@ func TestCampusRegistrationPreservesInvitationAndNeverRebindsOAuthLogin(t *testi
 }
 
 func TestCampusWeChatRegistrationBindsOnlyNewMainSiteAccounts(t *testing.T) {
+	setupEpayReturnSettings(t)
 	inviter, _ := setupSecurityEnrollmentTest(t)
 	db := model.DB
 	require.NoError(t, db.AutoMigrate(&model.TopUp{}, &model.SubscriptionOrder{}, &model.SubscriptionPlan{}))

@@ -268,20 +268,26 @@ func TestCampusEpayVerifiedSettlementIsAtomicAndIsolated(t *testing.T) {
 }
 
 func TestCampusSiteGuardIgnoresClientOriginAndForwardedHost(t *testing.T) {
+	setupEpayReturnSettings(t)
+	system_setting.SiteAddress = "https://partners.example.test"
+	system_setting.SiteAllowedOrigins = "https://www.partners.example.test,https://novapi.cn"
 	t.Setenv("CAMPUS_PARTNER_LOCAL", "0")
+	t.Setenv("CAMPUS_PARTNER_HOST_ALIASES", " legacy.example.test, www.legacy.example.test ")
 	r := gin.New()
 	r.GET("/campus", CampusSiteGuard, func(c *gin.Context) { c.Status(http.StatusOK) })
-	for _, host := range []string{"novapi.cn", "beiapi.cn.attacker.test", "localhost"} {
+	for _, host := range []string{"novapi.cn", "dianapi.cn", "partners.example.test.attacker.test", "api.partners.example.test", "localhost"} {
 		request := httptest.NewRequest(http.MethodGet, "https://"+host+"/campus", nil)
-		request.Header.Set("Origin", "https://beiapi.cn")
-		request.Header.Set("X-Forwarded-Host", "beiapi.cn")
+		request.Header.Set("Origin", "https://partners.example.test")
+		request.Header.Set("X-Forwarded-Host", "partners.example.test")
 		result := httptest.NewRecorder()
 		r.ServeHTTP(result, request)
-		assert.Equal(t, http.StatusNotFound, result.Code)
+		assert.Equal(t, http.StatusNotFound, result.Code, host)
 	}
-	result := httptest.NewRecorder()
-	r.ServeHTTP(result, httptest.NewRequest(http.MethodGet, "https://beiapi.cn/campus", nil))
-	assert.Equal(t, http.StatusOK, result.Code)
+	for _, host := range []string{"partners.example.test", "www.partners.example.test", "legacy.example.test", "www.legacy.example.test"} {
+		result := httptest.NewRecorder()
+		r.ServeHTTP(result, httptest.NewRequest(http.MethodGet, "https://"+host+"/campus", nil))
+		assert.Equal(t, http.StatusOK, result.Code, host)
+	}
 }
 
 func TestCampusCommissionConfigurationRequests(t *testing.T) {

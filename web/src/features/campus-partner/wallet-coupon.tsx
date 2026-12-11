@@ -24,7 +24,7 @@ import { Label } from '@/components/ui/label'
 import { submitPaymentForm } from '@/features/wallet/lib'
 import { cn } from '@/lib/utils'
 
-import { useCampus, campusSite, campusPost, useCampusAction } from './api'
+import { useCampus, campusPost, useCampusAction, useCampusStatus } from './api'
 
 // Rendered inside Add Funds above the payment methods, only while the user
 // holds a coupon that can still be applied or whose order is still pending.
@@ -34,12 +34,13 @@ export function CampusCouponSection(props: {
 }) {
   const { t } = useTranslation()
   const overview = useCampus()
+  const status = useCampusStatus()
   const resume = useCampusAction(() =>
     campusPost<{ url: string; params: Record<string, unknown> }>(
       'self/coupon/resume'
     ).then((data) => submitPaymentForm(data.url, data.params))
   )
-  if (!campusSite() || !overview.data) return null
+  if (!status.data?.site_allowed || !overview.data) return null
   const coupon = overview.data.member.coupon_state
   if (coupon !== 'available' && coupon !== 'reserved') return null
   return (
