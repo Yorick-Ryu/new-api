@@ -1,0 +1,435 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+/* Header trigger button */
+.xb-bookmark-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.25s ease,
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease;
+  border: 1px solid color-mix(in oklab, #f59e0b 45%, var(--border));
+  background: linear-gradient(
+    135deg,
+    color-mix(in oklab, #fef3c7 82%, var(--background)),
+    color-mix(in oklab, #fde68a 52%, var(--background))
+  );
+  color: #92400e;
+  box-shadow: 0 1px 8px -2px rgb(245 158 11 / 28%);
+}
+
+.dark .xb-bookmark-btn {
+  border-color: color-mix(in oklab, #fbbf24 42%, var(--border));
+  background: linear-gradient(
+    135deg,
+    color-mix(in oklab, #78350f 55%, var(--background)),
+    color-mix(in oklab, #92400e 40%, var(--background))
+  );
+  color: #fde68a;
+  box-shadow: 0 1px 12px -2px rgb(251 191 36 / 22%);
+}
+
+.xb-bookmark-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px -6px rgb(245 158 11 / 42%);
+}
+
+.xb-bookmark-btn:active {
+  transform: translateY(0);
+}
+
+.xb-bookmark-btn--unsaved::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: inherit;
+  border: 1.5px solid rgb(245 158 11 / 48%);
+  pointer-events: none;
+  animation: xb-pulse-ring 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.xb-bookmark-btn--saved {
+  border-color: color-mix(in oklab, #10b981 36%, var(--border));
+  background: color-mix(in oklab, #10b981 12%, var(--background));
+  color: #047857;
+  box-shadow: none;
+}
+
+.dark .xb-bookmark-btn--saved {
+  border-color: color-mix(in oklab, #34d399 36%, var(--border));
+  background: color-mix(in oklab, #10b981 16%, var(--background));
+  color: #6ee7b7;
+}
+
+.xb-bookmark-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #f59e0b;
+  animation: xb-star-wiggle 3.2s ease-in-out infinite;
+}
+
+.dark .xb-bookmark-star {
+  color: #fbbf24;
+}
+
+/* Anchor wrapper for nav button + anchored nudge popover */
+.xb-bookmark-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Anchored floating nudge card right below the "收藏防走失" button */
+.xb-nudge-wrap {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: -12px;
+  z-index: 52;
+  width: 320px;
+  pointer-events: auto;
+  animation: xb-nudge-enter 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.xb-nudge-caret {
+  position: absolute;
+  top: -6px;
+  right: 48px;
+  width: 12px;
+  height: 12px;
+  transform: rotate(45deg);
+  background: color-mix(in oklab, var(--background) 96%, transparent);
+  border-top: 1px solid color-mix(in oklab, #f59e0b 40%, var(--border));
+  border-left: 1px solid color-mix(in oklab, #f59e0b 40%, var(--border));
+  border-top-left-radius: 2px;
+  pointer-events: none;
+}
+
+.dark .xb-nudge-caret {
+  background: color-mix(in oklab, var(--background) 92%, #09090b);
+}
+
+@media (max-width: 639px) {
+  .xb-nudge-wrap {
+    position: fixed;
+    top: 76px;
+    left: 16px;
+    right: 16px;
+    width: auto;
+  }
+
+  .xb-nudge-caret {
+    display: none;
+  }
+}
+
+.xb-nudge-card {
+  position: relative;
+  border-radius: 16px;
+  padding: 14px;
+  background: color-mix(in oklab, var(--background) 96%, transparent);
+  backdrop-filter: blur(20px);
+  border: 1px solid color-mix(in oklab, #f59e0b 40%, var(--border));
+  box-shadow:
+    0 14px 36px -14px rgb(15 23 42 / 24%),
+    0 0 0 1px rgb(245 158 11 / 10%);
+}
+
+.dark .xb-nudge-card {
+  background: color-mix(in oklab, var(--background) 92%, #09090b);
+  box-shadow:
+    0 18px 42px -12px rgb(0 0 0 / 56%),
+    0 0 0 1px rgb(251 191 36 / 16%);
+}
+
+/* 3D mechanical keycap animation */
+.xb-keycap-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px 16px 18px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background:
+    radial-gradient(
+      circle at 50% 0%,
+      color-mix(in oklab, #f59e0b 14%, transparent),
+      transparent 68%
+    ),
+    color-mix(in oklab, var(--muted) 45%, var(--background));
+  overflow: hidden;
+}
+
+.xb-keycap-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.xb-keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 56px;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--foreground);
+  background: linear-gradient(
+    180deg,
+    var(--background) 0%,
+    color-mix(in oklab, var(--muted) 70%, var(--background)) 100%
+  );
+  border: 1px solid color-mix(in oklab, var(--foreground) 16%, var(--border));
+  box-shadow:
+    0 4px 0 0 color-mix(in oklab, var(--foreground) 18%, var(--border)),
+    0 8px 14px -4px rgb(0 0 0 / 16%);
+  animation: xb-keycap-press 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.xb-keycap--second {
+  animation-delay: 0.12s;
+}
+
+.xb-keycap-mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--background);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 0 0 var(--border);
+}
+
+/* Draggable bookmark pill */
+.xb-drag-zone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1.5px dashed color-mix(in oklab, #f59e0b 48%, var(--border));
+  background: color-mix(in oklab, #fef3c7 22%, var(--background));
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.dark .xb-drag-zone {
+  background: color-mix(in oklab, #78350f 18%, var(--background));
+}
+
+.xb-drag-zone:hover {
+  border-color: #f59e0b;
+}
+
+.xb-drag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid color-mix(in oklab, #f59e0b 45%, var(--border));
+  box-shadow:
+    0 6px 18px -8px rgb(245 158 11 / 42%),
+    0 1px 2px rgb(0 0 0 / 8%);
+  cursor: grab;
+  user-select: none;
+  text-decoration: none;
+  transition:
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.2s ease;
+}
+
+.xb-drag-pill:hover {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 10px 24px -8px rgb(245 158 11 / 52%);
+}
+
+.xb-drag-pill:active {
+  cursor: grabbing;
+  transform: scale(0.98);
+}
+
+/* Celebration banner & confetti particles */
+.xb-celebration-toast {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  z-index: 60;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #065f46;
+  background: color-mix(in oklab, #d1fae5 88%, var(--background));
+  border: 1px solid color-mix(in oklab, #10b981 45%, var(--border));
+  box-shadow: 0 16px 38px -12px rgb(16 185 129 / 35%);
+  backdrop-filter: blur(16px);
+  animation: xb-toast-pop 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.dark .xb-celebration-toast {
+  color: #a7f3d0;
+  background: color-mix(in oklab, #064e3b 86%, var(--background));
+}
+
+.xb-confetti-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.xb-confetti-piece {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: xb-confetti-fly 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes xb-pulse-ring {
+  0% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(1.12, 1.32);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12, 1.32);
+  }
+}
+
+@keyframes xb-star-wiggle {
+  0%,
+  78%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+  84% {
+    transform: rotate(-16deg) scale(1.14);
+  }
+  90% {
+    transform: rotate(14deg) scale(1.14);
+  }
+  95% {
+    transform: rotate(-6deg) scale(1.04);
+  }
+}
+
+@keyframes xb-nudge-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes xb-keycap-press {
+  0%,
+  55%,
+  100% {
+    transform: translateY(0);
+    box-shadow:
+      0 4px 0 0 color-mix(in oklab, var(--foreground) 18%, var(--border)),
+      0 8px 14px -4px rgb(0 0 0 / 16%);
+  }
+  65%,
+  76% {
+    transform: translateY(3px);
+    box-shadow:
+      0 1px 0 0 color-mix(in oklab, var(--foreground) 18%, var(--border)),
+      0 2px 6px -2px rgb(0 0 0 / 14%);
+  }
+}
+
+@keyframes xb-toast-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -10px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes xb-confetti-fly {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg) scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx), var(--ty)) rotate(var(--rot)) scale(0.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xb-bookmark-btn--unsaved::after,
+  .xb-bookmark-star,
+  .xb-keycap,
+  .xb-confetti-piece {
+    animation: none !important;
+  }
+}

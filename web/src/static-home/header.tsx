@@ -24,6 +24,7 @@ import { ThemeSwitch } from '@/components/theme-switch'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
+import { BookmarkNavButton } from './bookmark-keeper'
 import { Link } from './link'
 import { downloadPageUrl, installationGuideUrl } from './site-config'
 
@@ -82,7 +83,8 @@ export function Header() {
               </Link>
             ))}
           </div>
-          <div className='flex items-center justify-end gap-1 lg:flex-1'>
+          <div className='flex items-center justify-end gap-1.5 lg:flex-1'>
+            <BookmarkNavButton />
             <ThemeSwitch />
             <Button
               size='sm'

@@ -26,6 +26,7 @@ import zh from '@/i18n/locales/zh.json'
 
 import '@/styles/index.css'
 
+import { BookmarkProvider } from './bookmark-keeper'
 import { Header } from './header'
 import { homepageVideoUrl, installationGuideUrl } from './site-config'
 
@@ -42,7 +43,9 @@ if (!root) throw new Error('Missing homepage root')
 
 createRoot(root).render(
   <ThemeProvider>
-    <Header />
-    <BeiAPIHome videoUrl={homepageVideoUrl} guideUrl={installationGuideUrl} />
+    <BookmarkProvider>
+      <Header />
+      <BeiAPIHome videoUrl={homepageVideoUrl} guideUrl={installationGuideUrl} />
+    </BookmarkProvider>
   </ThemeProvider>
 )
