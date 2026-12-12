@@ -49,7 +49,7 @@ it('links directly to the tool website and is keyboard accessible', async () => 
     screen.getByRole('link', { name: 'Download setup tool' })
   )
   const link = screen.getByRole('link', { name: 'Download setup tool' })
-  expect(link.getAttribute('href')).toBe('https://codexbei.beiapi.top/')
+  expect(link.getAttribute('href')).toBe('https://codexbei.xiaobeiapi.com/')
   expect(link.getAttribute('target')).toBe('_blank')
   expect(link.getAttribute('rel')).toBe('noopener noreferrer')
   expect(within(card).queryByRole('combobox')).toBeNull()

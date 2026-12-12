@@ -18,6 +18,8 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { DashboardChartPreferences, DashboardFilters } from './types'
 
+export const CODEXBEI_DOWNLOAD_PAGE = 'https://codexbei.xiaobeiapi.com/'
+
 export const TIME_GRANULARITY_STORAGE_KEY = 'data_export_default_time'
 export const DASHBOARD_CHART_PREFERENCES_STORAGE_KEY =
   'dashboard_models_chart_preferences'

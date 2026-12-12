@@ -116,6 +116,15 @@ describe('configured homepage rendering', () => {
       'href',
       '/sign-in'
     )
+    expect(
+      screen.getByRole('link', { name: /Codex installation guide/ })
+    ).toHaveAttribute('href', 'https://docs.beiapi.top/guide/codexbei')
+    expect(
+      screen.getByRole('link', { name: 'Read the illustrated guide' })
+    ).toHaveAttribute('href', 'https://docs.beiapi.top/guide/codexbei')
+    expect(
+      screen.getByRole('link', { name: 'Read the installation docs' })
+    ).toHaveAttribute('href', 'https://docs.beiapi.top/guide/codexbei')
     expect(document.querySelector('video')).toHaveAttribute('preload', 'none')
     expect(
       screen.queryByRole('img', { name: 'Bei WeChat contact QR codes' })

@@ -39,6 +39,7 @@ import type { ApiKey } from '@/features/keys/types'
 import { api, getUserGroups } from '@/lib/api'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
+import { CODEXBEI_DOWNLOAD_PAGE } from '../../constants'
 import { findCodexSetupKey } from '../../lib/codex-setup-key'
 import {
   buildDesktopSetupLink,
@@ -52,7 +53,7 @@ import { SetupAgentSelect, SetupModelSelect } from './desktop-setup-selectors'
 export type SetupDownload = { label: string; url: string }
 
 function setupDownloads(): SetupDownload[] {
-  const downloadBase = 'https://codexbei.beiapi.top/downloads/latest'
+  const downloadBase = `${CODEXBEI_DOWNLOAD_PAGE}downloads/latest`
   const candidates = [
     {
       label: 'Windows x64',
@@ -571,7 +572,7 @@ export function DesktopSetupDialog(props: {
                     components={{
                       download: (
                         <a
-                          href='https://codexbei.beiapi.top/'
+                          href={CODEXBEI_DOWNLOAD_PAGE}
                           target='_blank'
                           rel='noopener noreferrer'
                           className='text-primary focus-visible:ring-ring rounded-sm underline underline-offset-2 outline-none focus-visible:ring-2'

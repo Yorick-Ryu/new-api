@@ -49,6 +49,10 @@ import { cn } from '@/lib/utils'
 
 import '@/styles/beiapi-home.css'
 
+import {
+  CODEX_INSTALLATION_GUIDE_URL,
+  CODEX_INSTALLATION_POSTER_URL,
+} from '../constants'
 import { useHomeScrollReveal } from '../hooks/use-home-scroll-reveal'
 import { InstallationVideo } from './installation-video'
 import { ResearchHub } from './research-hub'
@@ -125,7 +129,7 @@ export function BeiAPIHome() {
       <link
         rel='preload'
         as='image'
-        href='/beiapi-home/assets/3af3c5d013189f31.jpg'
+        href={CODEX_INSTALLATION_POSTER_URL}
         media='(min-width: 901px)'
       />
       <main className='beiapi-home' id='top' ref={mainRef}>
@@ -189,7 +193,7 @@ export function BeiAPIHome() {
               >
                 <a
                   className='hero-shortcut'
-                  href='https://docs.beiapi.cn/guide/codexbei'
+                  href={CODEX_INSTALLATION_GUIDE_URL}
                   target='_blank'
                   rel='noopener noreferrer'
                 >
@@ -408,7 +412,7 @@ export function BeiAPIHome() {
                   role='link'
                   render={
                     <a
-                      href='https://docs.beiapi.cn/guide/codexbei'
+                      href={CODEX_INSTALLATION_GUIDE_URL}
                       target='_blank'
                       rel='noopener noreferrer'
                     />

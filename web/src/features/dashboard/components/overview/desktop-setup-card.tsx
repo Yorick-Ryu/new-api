@@ -24,6 +24,8 @@ import { useTranslation } from 'react-i18next'
 import codexBeiLogo from '@/assets/brand/codexbei.svg'
 import { buttonVariants } from '@/components/ui/button'
 
+import { CODEXBEI_DOWNLOAD_PAGE } from '../../constants'
+
 export function DesktopSetupCard() {
   const { t } = useTranslation()
   const titleId = useId()
@@ -103,7 +105,7 @@ export function DesktopSetupCard() {
 
       <a
         className={buttonVariants({ size: 'sm', className: 'mt-auto w-full' })}
-        href='https://codexbei.beiapi.top/'
+        href={CODEXBEI_DOWNLOAD_PAGE}
         target='_blank'
         rel='noopener noreferrer'
       >

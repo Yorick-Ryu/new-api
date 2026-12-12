@@ -34,6 +34,14 @@ describe('installation video chapters', () => {
     render(<InstallationVideo />)
     const video = document.querySelector('video') as HTMLVideoElement
     expect(video).toHaveAttribute('preload', 'none')
+    expect(video).toHaveAttribute(
+      'poster',
+      'https://assets.xiaobeiapi.com/beiapi-home/assets/3af3c5d013189f31.jpg'
+    )
+    expect(video.querySelector('source')).toHaveAttribute(
+      'src',
+      'https://assets.xiaobeiapi.com/videos/codexbei-4k.mp4'
+    )
     await user.click(
       screen.getByRole('button', {
         name: 'Jump to 39.5 seconds: configure the API',
@@ -77,7 +85,10 @@ describe('installation video chapters', () => {
     expect(await screen.findByRole('alert')).toBeVisible()
     expect(
       screen.getByRole('link', { name: 'Open the video separately' })
-    ).toHaveAttribute('href', 'https://assets.beiapi.cn/videos/codexbei-4k.mp4')
+    ).toHaveAttribute(
+      'href',
+      'https://assets.xiaobeiapi.com/videos/codexbei-4k.mp4'
+    )
   })
   test('a browser play-permission denial focuses native video controls', async () => {
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockRejectedValue(

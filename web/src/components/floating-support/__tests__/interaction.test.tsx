@@ -47,6 +47,12 @@ test('the standalone compact launcher explains its icon and opens support by key
     })
   ).toBeVisible()
   expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  expect(
+    screen.getByRole('img', { name: 'Bei WeChat contact QR codes' })
+  ).toHaveAttribute(
+    'src',
+    'https://assets.xiaobeiapi.com/beiapi-home/assets/3a3296fc7db30a31.png'
+  )
   await user.keyboard('{Escape}')
   await waitFor(() =>
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

@@ -20,7 +20,12 @@ For commercial licensing, please contact support@quantumnous.com
  * Home page constants
  * All hardcoded data for home page sections
  */
-import { type TFunction } from 'i18next'
+import type { TFunction } from 'i18next'
+
+export const CODEX_INSTALLATION_GUIDE_URL =
+  'https://docs.beiapi.top/guide/codexbei'
+export const CODEX_INSTALLATION_POSTER_URL =
+  'https://assets.xiaobeiapi.com/beiapi-home/assets/3af3c5d013189f31.jpg'
 
 // Layout - Main base classes
 export const MAIN_BASE_CLASSES = 'bg-background text-foreground w-full'

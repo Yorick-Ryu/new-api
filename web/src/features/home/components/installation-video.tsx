@@ -24,6 +24,11 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 
+import {
+  CODEX_INSTALLATION_GUIDE_URL,
+  CODEX_INSTALLATION_POSTER_URL,
+} from '../constants'
+
 const DEFAULT_VIDEO_DURATION = 76
 const chapters = [
   {
@@ -45,7 +50,7 @@ const chapters = [
     accessibleLabel: 'Jump to 53.5 seconds: get started',
   },
 ] as const
-const videoUrl = 'https://assets.beiapi.cn/videos/codexbei-4k.mp4'
+const videoUrl = 'https://assets.xiaobeiapi.com/videos/codexbei-4k.mp4'
 
 export function InstallationVideo() {
   const { t } = useTranslation()
@@ -120,7 +125,7 @@ export function InstallationVideo() {
         </div>
         <a
           className='video-guide-link'
-          href='https://docs.beiapi.cn/guide/codexbei'
+          href={CODEX_INSTALLATION_GUIDE_URL}
           target='_blank'
           rel='noopener noreferrer'
         >
@@ -138,7 +143,7 @@ export function InstallationVideo() {
           controls
           playsInline
           preload='none'
-          poster='/beiapi-home/assets/3af3c5d013189f31.jpg'
+          poster={CODEX_INSTALLATION_POSTER_URL}
           aria-label={t(
             'CodexBei installation and setup: a 76-second Windows walkthrough'
           )}

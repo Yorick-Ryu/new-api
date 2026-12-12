@@ -106,7 +106,7 @@ export function FloatingSupport(props: FloatingSupportProps) {
           <img
             className='h-auto w-full'
             hidden={qrError}
-            src='/beiapi-home/assets/3a3296fc7db30a31.png'
+            src='https://assets.xiaobeiapi.com/beiapi-home/assets/3a3296fc7db30a31.png'
             loading='lazy'
             decoding='async'
             width='983'
