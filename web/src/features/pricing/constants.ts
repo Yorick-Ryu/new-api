@@ -49,7 +49,7 @@ export const MODEL_ORDER_SORTS: ReadonlySet<string> = new Set([
 
 export function getSortLabels(t: TFunction): Record<SortOption, string> {
   return {
-    [SORT_OPTIONS.RECOMMENDED]: t('Recommended order'),
+    [SORT_OPTIONS.RECOMMENDED]: t('Recommended'),
     [SORT_OPTIONS.MOST_REQUESTS]: t('Most requests'),
     [SORT_OPTIONS.MOST_TOKENS]: t('Most tokens'),
     [SORT_OPTIONS.NAME]: t('Name'),

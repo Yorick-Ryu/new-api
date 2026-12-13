@@ -100,7 +100,7 @@ func TestPasswordResetEmailUsesBusinessAddressAndSkipsUnboundUsername(t *testing
 	}
 	require.NoError(t, <-smtpDone)
 	content := <-message
-	assert.Contains(t, content, "https://example.com/user/reset?email=bound@example.com&token=")
+	assert.Contains(t, content, "https://example.com/user/reset?email=bound%40example.com&token=")
 	assert.NotContains(t, content, "https://api.example.com")
 	assert.NotContains(t, content, "unbound@example.com")
 	// Parsing the captured mail also verifies the SMTP message is complete.

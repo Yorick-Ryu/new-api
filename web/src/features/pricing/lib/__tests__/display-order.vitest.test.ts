@@ -71,6 +71,21 @@ describe('Marketplace display order', () => {
       'delta',
     ])
   })
+  it('uses saved ranks until the square has a recommendation', () => {
+    const order = { recommended: [], requests: ['beta'], tokens: [] }
+    expect(
+      sortModels(models, SORT_OPTIONS.RECOMMENDED, order)[0].model_name
+    ).toBe('zeta')
+    expect(
+      sortModels(models, SORT_OPTIONS.MOST_REQUESTS, order)[0].model_name
+    ).toBe('beta')
+    expect(
+      sortModels(models, SORT_OPTIONS.RECOMMENDED, {
+        ...order,
+        recommended: ['delta'],
+      })[0].model_name
+    ).toBe('delta')
+  })
   it('keeps manual order when filtering by group', () => {
     expect(
       filterAndSortModels(models, {
