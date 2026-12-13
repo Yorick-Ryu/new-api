@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ListChecks, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
@@ -25,9 +25,11 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { listSystemTasks } from '@/features/system-settings/api'
+import { handleServerError } from '@/lib/handle-server-error'
 import { createServerError } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
+import { syncAcademicSkills } from '../api'
 import { SystemTaskHistory } from './system-task-history'
 import { SystemTasksTable } from './system-tasks-table'
 
@@ -51,6 +53,18 @@ export function SystemTasksPanel() {
   })
 
   const activeTasks = tasksQuery.data ?? []
+  const queryClient = useQueryClient()
+  const sync = useMutation({
+    mutationFn: syncAcademicSkills,
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: ['system-info', 'system-tasks'],
+      }),
+    onError: (error) => handleServerError(error),
+  })
+  const syncing =
+    sync.isPending ||
+    activeTasks.some((task) => task.type === 'academic_skills_sync')
   const loading = tasksQuery.isLoading
   const refreshing = tasksQuery.isFetching && !loading
   const hasActiveTasks = activeTasks.length > 0
@@ -109,6 +123,25 @@ export function SystemTasksPanel() {
         </div>
       </div>
 
+      <div className='flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-5'>
+        <div>
+          <h4 className='text-sm font-medium'>
+            {t('Academic Skills Hub sync')}
+          </h4>
+          <p className='text-muted-foreground mt-0.5 text-xs'>
+            {t('Daily at 02:00 (UTC+8)')}
+          </p>
+        </div>
+        <Button
+          type='button'
+          size='sm'
+          variant='outline'
+          disabled={syncing || loading}
+          onClick={() => sync.mutate()}
+        >
+          {syncing ? t('Syncing...') : t('Sync Now')}
+        </Button>
+      </div>
       <div aria-busy={tasksQuery.isFetching}>
         {loading && (
           <div className='space-y-2 p-4 sm:p-5'>

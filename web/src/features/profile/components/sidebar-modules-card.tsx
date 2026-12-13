@@ -80,6 +80,11 @@ export function SidebarModulesCard() {
           title: t('Image generation'),
           description: t('Create images and view recent generations.'),
         },
+        {
+          key: 'academic_skills',
+          title: t('Academic Skills Hub'),
+          description: t('Browse and compare academic skills.'),
+        },
       ],
     },
     {
@@ -301,6 +306,7 @@ export function SidebarModulesCard() {
                       </p>
                     </div>
                     <Switch
+                      aria-label={mod.title}
                       checked={config[section.key]?.[mod.key] !== false}
                       onCheckedChange={(v) =>
                         toggleModule(section.key, mod.key, v)

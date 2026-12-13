@@ -97,6 +97,31 @@ test('the partner entry stays hidden while campaign status loads and when enroll
   expect(screen.getByRole('link', { name: 'Partners' })).toBeVisible()
 })
 
+test('the skills hub follows Campus Partner and remains available when enrollment closes', async () => {
+  const get = vi.spyOn(api, 'get').mockResolvedValue({
+    data: { success: true, data: { site_allowed: true, enabled: true } },
+  } as AxiosResponse)
+  const client = renderNavigation()
+  const partner = await screen.findByRole('link', { name: 'Campus Partner' })
+  const links = screen.getAllByRole('link')
+  const skills = screen.getByRole('link', { name: 'Academic Skills Hub' })
+  expect(links[links.indexOf(partner) + 1]).toBe(skills)
+  expect(skills).toHaveAttribute('href', '/skills')
+
+  get.mockResolvedValue({
+    data: { success: true, data: { site_allowed: true, enabled: false } },
+  } as AxiosResponse)
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: ['campus'] })
+  })
+  await waitFor(() =>
+    expect(screen.queryByRole('link', { name: 'Campus Partner' })).toBeNull()
+  )
+  expect(
+    screen.getByRole('link', { name: 'Academic Skills Hub' })
+  ).toBeVisible()
+})
+
 test('the partner entry follows enabled status after campaign settings refresh without hiding administration', async () => {
   let enabled = true
   vi.spyOn(api, 'get').mockImplementation(

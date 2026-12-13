@@ -282,3 +282,69 @@ it('refreshes history when the last running task finishes', async () => {
   expect(screen.getByText('history-runner')).toBeVisible()
   client.clear()
 })
+
+it('lets an administrator run the daily skills sync and filter its results', async () => {
+  const get = vi
+    .spyOn(api, 'get')
+    .mockImplementation(async (_url, config?: ApiRequestConfig) => {
+      const data =
+        config?.params?.scope === 'active'
+          ? []
+          : [
+              {
+                ...task,
+                type: 'academic_skills_sync',
+                result: { updated: true, repos: 125 },
+              },
+            ]
+      return { data: { success: true, data, total: data.length } }
+    })
+  const post = vi
+    .spyOn(api, 'post')
+    .mockResolvedValue({ data: { success: true } })
+  const client = renderPanel()
+  expect(await screen.findByText('Daily at 02:00 (UTC+8)')).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: 'Sync Now' }))
+  expect(post).toHaveBeenCalledWith('/api/system-task/academic-skills')
+  await userEvent.selectOptions(
+    screen.getByRole('combobox', { name: 'Type' }),
+    'academic_skills_sync'
+  )
+  await waitFor(() =>
+    expect(get).toHaveBeenCalledWith(
+      '/api/system-task/list',
+      expect.objectContaining({
+        params: expect.objectContaining({
+          type: 'academic_skills_sync',
+          scope: 'history',
+        }),
+      })
+    )
+  )
+  expect(await screen.findByText('Updated 125 repositories')).toBeVisible()
+  client.clear()
+})
+
+it('disables manual sync during an active run and shows the previous result', async () => {
+  vi.spyOn(api, 'get').mockImplementation(
+    async (_url, config?: ApiRequestConfig) => {
+      const active = config?.params?.scope === 'active'
+      const data = [
+        {
+          ...task,
+          type: 'academic_skills_sync',
+          task_id: active ? 'in-progress' : 'finished',
+          status: active ? 'running' : 'succeeded',
+          result: active ? undefined : { updated: false, repos: 125 },
+        },
+      ]
+      return { data: { success: true, data, total: 1 } }
+    }
+  )
+  const client = renderPanel()
+  expect(
+    await screen.findByRole('button', { name: 'Syncing...' })
+  ).toBeDisabled()
+  expect(await screen.findByText('Up to date')).toBeVisible()
+  client.clear()
+})

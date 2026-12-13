@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import {
   Activity,
+  BookOpen,
   Box,
   ChartNoAxesCombined,
   ClipboardList,
@@ -90,6 +91,11 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
                 },
               ]
             : []),
+          {
+            title: t('Academic Skills Hub'),
+            url: '/skills',
+            icon: BookOpen,
+          },
           {
             title: t('Chat'),
             icon: MessageSquare,

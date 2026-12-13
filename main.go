@@ -188,7 +188,8 @@ func main() {
 	// (DB-lease dedup across masters + run history), then start the runner that
 	// schedules and executes them. Master-only execution and the UpdateTask
 	// switch are enforced inside the runner and each handler's Enabled().
-	controller.RegisterScheduledSystemTasks()
+	skills := service.NewAcademicSkillsStore(buildFS, "./data/academic-skills.json")
+	controller.RegisterScheduledSystemTasks(skills)
 	service.StartSystemTaskRunner()
 	controller.StartImageStudioWorker()
 
@@ -234,6 +235,7 @@ func main() {
 	// 设置路由
 	router.SetRouter(server, router.WebAssets{
 		BuildFS:   buildFS,
+		Skills:    skills,
 		IndexPage: indexPage,
 	})
 	var port = os.Getenv("PORT")

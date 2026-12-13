@@ -23,6 +23,7 @@ export const STATIC_I18N_KEYS = [
   'ChatGPT / Claude',
   'Codex · IDE · Scripts',
   'Academic writing',
+  'Academic Skills Hub sync',
   'Polishing · Structure · Submission',
   'Literature workflows',
   'Reading · Summarizing · Analysis',

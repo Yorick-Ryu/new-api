@@ -16,13 +16,38 @@ import (
 // task history cleanup jobs into the system task framework so a DB lease
 // dedups execution across multiple master instances and each run is recorded
 // as one task row. Call this before service.StartSystemTaskRunner.
-func RegisterScheduledSystemTasks() {
+func RegisterScheduledSystemTasks(skills *service.AcademicSkillsStore) {
+	service.RegisterSystemTaskHandler(academicSkillsHandler{store: skills})
 	service.RegisterSystemTaskHandler(channelTestHandler{})
 	service.RegisterSystemTaskHandler(channelBalanceHandler{})
 	service.RegisterSystemTaskHandler(modelUpdateHandler{})
 	service.RegisterSystemTaskHandler(midjourneyPollHandler{})
 	service.RegisterSystemTaskHandler(asyncTaskPollHandler{})
 	service.RegisterSystemTaskHandler(systemTaskCleanupHandler{})
+}
+
+type academicSkillsHandler struct {
+	store *service.AcademicSkillsStore
+}
+
+func (academicSkillsHandler) Type() string    { return model.SystemTaskTypeAcademicSkills }
+func (academicSkillsHandler) Enabled() bool   { return true }
+func (academicSkillsHandler) NewPayload() any { return nil }
+
+var beijingTime = time.FixedZone("UTC+8", 8*60*60)
+
+func (academicSkillsHandler) ScheduledAt(now time.Time) time.Time {
+	year, month, day := now.In(beijingTime).Date()
+	return time.Date(year, month, day, 2, 0, 0, 0, beijingTime)
+}
+
+func (h academicSkillsHandler) Run(ctx context.Context, task *model.SystemTask, runnerID string) {
+	result, err := h.store.Sync(ctx)
+	if err != nil {
+		finishSystemTaskHandler(task, runnerID, model.SystemTaskStatusFailed, nil, err)
+		return
+	}
+	finishSystemTaskHandler(task, runnerID, model.SystemTaskStatusSucceeded, result, nil)
 }
 
 // systemTaskCleanupHandler deletes, once a day, the finished system tasks

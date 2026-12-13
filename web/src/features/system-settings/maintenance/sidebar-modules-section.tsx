@@ -100,6 +100,10 @@ export function SidebarModulesSection({
         title: t('Image generation'),
         description: t('Create images and view recent generations.'),
       },
+      academic_skills: {
+        title: t('Academic Skills Hub'),
+        description: t('Browse and compare academic skills.'),
+      },
     },
     console: {
       detail: {

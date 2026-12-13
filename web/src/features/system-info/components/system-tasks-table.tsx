@@ -111,6 +111,18 @@ export function SystemTasksTable(props: SystemTasksTableProps) {
       <TableBody>
         {props.tasks.map((task) => {
           const progress = getProgress(task)
+          let detail = task.error || '-'
+          if (
+            task.type === 'academic_skills_sync' &&
+            task.status === 'succeeded' &&
+            typeof task.result?.repos === 'number'
+          ) {
+            detail = task.result.updated
+              ? t('Updated {{count}} repositories', {
+                  count: task.result.repos,
+                })
+              : t('Up to date')
+          }
           return (
             <TableRow key={task.task_id} className='hover:bg-muted/30'>
               <TableCell className='px-4 py-3 align-middle'>
@@ -163,10 +175,13 @@ export function SystemTasksTable(props: SystemTasksTableProps) {
                 )}
               </TableCell>
               <TableCell
-                className='text-destructive max-w-[220px] truncate py-3 pr-4 align-middle text-xs'
-                title={task.error || undefined}
+                className={cn(
+                  'max-w-[220px] truncate py-3 pr-4 align-middle text-xs',
+                  task.error && 'text-destructive'
+                )}
+                title={detail}
               >
-                {task.error || '-'}
+                {detail}
               </TableCell>
             </TableRow>
           )

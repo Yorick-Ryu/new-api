@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
@@ -69,5 +70,51 @@ func TestSystemTaskInvalidFiltersAreRejected(t *testing.T) {
 			assert.Equal(t, http.StatusBadRequest, recorder.Code)
 			assert.JSONEq(t, `{"success":false,"message":"invalid system task filters"}`, recorder.Body.String())
 		})
+	}
+}
+
+func TestAcademicSkillsScheduleUsesBeijingDay(t *testing.T) {
+	handler := academicSkillsHandler{}
+	for _, test := range []struct{ now, want string }{
+		{"2026-12-13T17:59:59Z", "2026-12-13T18:00:00Z"},
+		{"2026-12-13T18:00:00Z", "2026-12-13T18:00:00Z"},
+		{"2026-12-14T01:00:00Z", "2026-12-13T18:00:00Z"},
+		{"2026-12-14T16:00:00Z", "2026-12-14T18:00:00Z"},
+	} {
+		now, err := time.Parse(time.RFC3339, test.now)
+		require.NoError(t, err)
+		assert.Equal(t, test.want, handler.ScheduledAt(now).UTC().Format(time.RFC3339))
+	}
+}
+
+func TestAcademicSkillsManualSyncReusesPendingTask(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	prior := model.DB
+	model.DB = db
+	t.Cleanup(func() { model.DB = prior; require.NoError(t, sqlDB.Close()) })
+	require.NoError(t, db.AutoMigrate(&model.SystemTask{}))
+	var first string
+	for i := range 2 {
+		rec := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(rec)
+		c.Request = httptest.NewRequest(http.MethodPost, "/api/system-task/academic-skills", nil)
+		CreateAcademicSkillsSystemTask(c)
+		require.Equal(t, http.StatusOK, rec.Code)
+		var response struct {
+			Success bool
+			Data    model.SystemTaskResponse
+		}
+		require.NoError(t, common.Unmarshal(rec.Body.Bytes(), &response))
+		require.True(t, response.Success)
+		require.Equal(t, model.SystemTaskTypeAcademicSkills, response.Data.Type)
+		require.Equal(t, model.SystemTaskStatusPending, response.Data.Status)
+		require.NotEmpty(t, response.Data.TaskID)
+		if i == 0 {
+			first = response.Data.TaskID
+		}
+		assert.Equal(t, first, response.Data.TaskID)
 	}
 }

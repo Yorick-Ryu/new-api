@@ -42,6 +42,7 @@ const DEFAULT_SIDEBAR_MODULES: SidebarModulesAdminConfig = {
     playground: true,
     chat: true,
     image_studio: true,
+    academic_skills: true,
   },
   console: {
     enabled: true,
@@ -103,6 +104,7 @@ const mergeWithDefaultSidebarModules = (
  */
 const URL_TO_CONFIG_MAP: Record<string, { section: string; module: string }> = {
   '/image-studio': { section: 'chat', module: 'image_studio' },
+  '/skills': { section: 'chat', module: 'academic_skills' },
   '/playground': { section: 'chat', module: 'playground' },
   '/dashboard': { section: 'console', module: 'detail' },
   '/dashboard/overview': { section: 'console', module: 'detail' },

@@ -2,7 +2,13 @@ package service
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -231,4 +237,92 @@ func TestEnqueueSystemTaskReportsCreatedAndExistingActive(t *testing.T) {
 	require.True(t, created)
 	require.NotNil(t, second)
 	assert.NotEqual(t, first.TaskID, second.TaskID)
+}
+
+func TestAcademicSkillsSnapshot(t *testing.T) {
+	const ranking = `{"metadata":{"generated_at":"2026-12-12T16:58:30Z","total":1},"items":[{"repo":"org/kit","rank":1,"stars":100,"url":"https://github.com/org/kit","category":{"id":"test","en":"Test","zh":"测试"},"trend":{"id":"test","en":"Test","zh":"测试"},"agents":[],"topics":[]}]}`
+	const history = `{"metadata":{},"series":{"org/kit":[{"date":"2026-12-12","stars":100}]}}`
+	build := fstest.MapFS{
+		"web/dist/skills-data/rankings.json": {Data: []byte(ranking)},
+		"web/dist/skills-data/history.json":  {Data: []byte(history)},
+	}
+	name := filepath.Join(t.TempDir(), "skills.json")
+	store := NewAcademicSkillsStore(build, name)
+	remoteRanking := strings.ReplaceAll(ranking, "2026-12-12", "2026-12-13")
+	remoteHistory := history
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/rankings.json":
+			_, _ = w.Write([]byte(remoteRanking))
+		case "/history.js":
+			_, _ = w.Write([]byte("window.ACADEMIC_SKILLS_HISTORY = " + remoteHistory + ";"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	store.baseURL = server.URL + "/"
+	_, err := store.Sync(t.Context())
+	require.Error(t, err, "mismatched history must not replace the embedded snapshot")
+	assert.NoFileExists(t, name)
+	remoteHistory = strings.ReplaceAll(history, "2026-12-12", "2026-12-13")
+	result, err := store.Sync(t.Context())
+	require.NoError(t, err)
+	assert.True(t, result.Updated)
+	assert.Equal(t, 1, result.Repos)
+	result, err = store.Sync(t.Context())
+	require.NoError(t, err)
+	assert.False(t, result.Updated)
+	remoteRanking = ranking
+	_, err = store.Sync(t.Context())
+	require.Error(t, err, "reject rollback")
+	remoteRanking = strings.ReplaceAll(ranking, "2026-12-12", "2026-12-14")
+	remoteHistory = history + ";alert(1)"
+	_, err = store.Sync(t.Context())
+	require.Error(t, err, "reject executable payload")
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err = store.Sync(ctx)
+	require.ErrorIs(t, err, context.Canceled)
+	reloaded := NewAcademicSkillsStore(build, name)
+	for _, path := range []string{"/skills-data/rankings.json", "/skills-data/history.json"} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		require.True(t, reloaded.ServeFile(rec, req))
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.Contains(t, rec.Body.String(), "2026-12-13")
+		assert.Contains(t, rec.Body.String(), "synced_at")
+		assert.Contains(t, rec.Body.String(), "upstream_url")
+		assert.Contains(t, rec.Header().Get("Cache-Control"), "no-cache")
+		req.Header.Set("If-None-Match", rec.Header().Get("ETag"))
+		cached := httptest.NewRecorder()
+		require.True(t, reloaded.ServeFile(cached, req))
+		assert.Equal(t, http.StatusNotModified, cached.Code)
+	}
+	assert.False(t, reloaded.ServeFile(httptest.NewRecorder(), httptest.NewRequest("GET", "/skills-data/featured.json", nil)))
+	require.NoError(t, os.WriteFile(name, []byte("{"), 0600))
+	rec := httptest.NewRecorder()
+	require.True(t, NewAcademicSkillsStore(build, name).ServeFile(rec, httptest.NewRequest("GET", "/skills-data/rankings.json", nil)))
+	assert.JSONEq(t, ranking, rec.Body.String())
+}
+
+type dailyTaskStub struct{ stubScheduledHandler }
+
+func (dailyTaskStub) ScheduledAt(now time.Time) time.Time {
+	return time.Date(now.Year(), now.Month(), now.Day(), 2, 0, 0, 0, now.Location())
+}
+
+func TestSystemTaskDailySchedule(t *testing.T) {
+	handler := &dailyTaskStub{}
+	due := time.Date(2026, 12, 14, 2, 0, 0, 0, time.UTC)
+	assert.False(t, systemTaskDue(handler, nil, due.Add(-time.Second)))
+	assert.True(t, systemTaskDue(handler, nil, due))
+	previous := &model.SystemTask{CreatedAt: due.Add(-time.Hour).Unix(), Status: model.SystemTaskStatusSucceeded}
+	assert.True(t, systemTaskDue(handler, previous, due.Add(time.Hour)), "catch up after downtime")
+	previous.Status = model.SystemTaskStatusRunning
+	assert.False(t, systemTaskDue(handler, previous, due))
+	previous.CreatedAt = due.Add(time.Minute).Unix()
+	previous.Status = model.SystemTaskStatusFailed
+	assert.False(t, systemTaskDue(handler, previous, due.Add(3*time.Hour)), "no automatic retries that day")
+	assert.True(t, systemTaskDue(handler, previous, due.Add(24*time.Hour)), "late starts must not shift the next run")
 }

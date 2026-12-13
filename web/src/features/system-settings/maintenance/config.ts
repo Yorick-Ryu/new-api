@@ -61,6 +61,7 @@ export const SIDEBAR_MODULES_DEFAULT: SidebarModulesAdminConfig = {
     playground: true,
     chat: true,
     image_studio: true,
+    academic_skills: true,
   },
   console: {
     enabled: true,

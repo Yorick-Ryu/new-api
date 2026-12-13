@@ -8,12 +8,14 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/controller"
 	"github.com/QuantumNous/new-api/middleware"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/gin-contrib/gzip"
 	"github.com/gin-gonic/gin"
 )
 
 // WebAssets holds the embedded dashboard frontend assets.
 type WebAssets struct {
+	Skills    *service.AcademicSkillsStore
 	BuildFS   embed.FS
 	IndexPage []byte
 }
@@ -34,6 +36,11 @@ func SetWebRouter(router *gin.Engine, assets WebAssets, pluginDispatcher gin.Han
 		middleware.AccessTokenAudit(),
 		middleware.GlobalWebRateLimit(frontendFS),
 		middleware.Cache(),
+		func(c *gin.Context) {
+			if assets.Skills != nil && assets.Skills.ServeFile(c.Writer, c.Request) {
+				c.Abort()
+			}
+		},
 		middleware.ServeFrontendFiles(frontendFS),
 		func(c *gin.Context) {
 			if strings.HasPrefix(c.Request.RequestURI, "/v1") || strings.HasPrefix(c.Request.RequestURI, "/api") || strings.HasPrefix(c.Request.RequestURI, "/assets") {

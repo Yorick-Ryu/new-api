@@ -65,3 +65,8 @@ export async function deleteSystemTaskHistory(
   )
   return res.data
 }
+
+export async function syncAcademicSkills() {
+  const res = await api.post('/api/system-task/academic-skills')
+  return requireServerSuccess(res.data)
+}

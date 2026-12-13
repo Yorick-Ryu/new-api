@@ -28,6 +28,7 @@ import type {
 
 async function fetchStaticJson<T>(path: string): Promise<T> {
   const response = await fetch(path, {
+    cache: 'no-cache',
     headers: { Accept: 'application/json' },
   })
   if (!response.ok) {
@@ -59,5 +60,6 @@ export const academicSkillsQueryOptions = () =>
     queryKey: ['academic-skills', 'dataset'] as const,
     queryFn: fetchAcademicSkillsDataset,
     staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: true,
     meta: { errorToast: false },
   })
