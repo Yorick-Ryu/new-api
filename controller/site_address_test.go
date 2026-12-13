@@ -98,6 +98,7 @@ func TestPasswordResetEmailUsesBusinessAddressAndSkipsUnboundUsername(t *testing
 		SendPasswordResetEmail(ctx)
 		assert.JSONEq(t, `{"success":true,"message":""}`, w.Body.String())
 	}
+	require.NoError(t, WaitForAccountEmails(t.Context()))
 	require.NoError(t, <-smtpDone)
 	content := <-message
 	assert.Contains(t, content, "https://example.com/user/reset?email=bound%40example.com&token=")
