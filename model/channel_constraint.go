@@ -145,6 +145,6 @@ func providerChannelServes(ch *Channel, requestPath, modelName string) bool {
 	if !ok || !plugin.Meta.HasProviderPart() {
 		return false
 	}
-	_, ok = plugin.Meta.RelayRoute(requestPath, modelName)
+	_, ok = plugin.Meta.ChannelRelayRoute(ch.GetOtherSettings().PluginRoutes, requestPath, modelName)
 	return ok
 }

@@ -594,7 +594,7 @@ func (channel *Channel) SupportsResponsesTransport(transport constant.ResponsesT
 		if len(modelNames) > 0 {
 			model = modelNames[0]
 		}
-		return ok && plugin.Meta.ServesResponsesWebSocket(model)
+		return ok && plugin.Meta.ChannelServesResponsesWebSocket(channel.GetOtherSettings().PluginRoutes, model)
 	case constant.ChannelTypeAdvancedCustom:
 		routes := channel.GetOtherSettings().AdvancedCustom
 		if routes == nil {
