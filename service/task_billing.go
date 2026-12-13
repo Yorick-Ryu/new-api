@@ -118,22 +118,23 @@ func taskIsSubscription(task *model.Task) bool {
 }
 
 // taskAdjustFunding 调整任务的资金来源（钱包或订阅），delta > 0 表示扣费，delta < 0 表示退还。
-func taskAdjustFunding(task *model.Task, delta int) error {
+// 返回未能收取的订阅额度，令牌和渠道仍按实际用量结算。
+func taskAdjustFunding(task *model.Task, delta int) (int64, error) {
 	if taskIsSubscription(task) {
 		before, err := taskSubscriptionQuota(task, int64(task.Quota))
 		if err != nil {
-			return err
+			return 0, err
 		}
 		after, err := taskSubscriptionQuota(task, int64(task.Quota)+int64(delta))
 		if err != nil {
-			return err
+			return 0, err
 		}
-		return model.PostConsumeUserSubscriptionDelta(task.PrivateData.SubscriptionId, after-before)
+		return model.SettleUserSubscriptionDelta(task.PrivateData.SubscriptionId, after-before)
 	}
 	if delta > 0 {
-		return model.DecreaseUserQuota(task.UserId, delta, false)
+		return 0, model.DecreaseUserQuota(task.UserId, delta, false)
 	}
-	return model.IncreaseUserQuota(task.UserId, -delta, false)
+	return 0, model.IncreaseUserQuota(task.UserId, -delta, false)
 }
 
 func taskSubscriptionQuota(task *model.Task, quota int64) (int64, error) {
@@ -144,7 +145,7 @@ func taskSubscriptionQuota(task *model.Task, quota int64) (int64, error) {
 	return model.SubscriptionQuotaWithMultiplier(quota, multiplier)
 }
 
-func appendTaskSubscriptionCharge(other *model.LogOther, task *model.Task, beforeQuota, afterQuota int) {
+func appendTaskSubscriptionCharge(other *model.LogOther, task *model.Task, beforeQuota, afterQuota int, uncollected int64) {
 	if !taskIsSubscription(task) {
 		return
 	}
@@ -153,7 +154,10 @@ func appendTaskSubscriptionCharge(other *model.LogOther, task *model.Task, befor
 	if beforeErr != nil || afterErr != nil {
 		return // The funding adjustment already validates both amounts.
 	}
-	consumed := after - before
+	consumed := after - before - uncollected
+	if uncollected > 0 {
+		other.SetPublic("subscription_uncollected_quota", uncollected)
+	}
 	if consumed < 0 {
 		consumed = -consumed
 	}
@@ -320,7 +324,7 @@ func RefundTaskQuota(ctx context.Context, task *model.Task, reason string) bool 
 	}
 
 	// 1. 退还资金来源（钱包或订阅）
-	if err := taskAdjustFunding(task, -quota); err != nil {
+	if _, err := taskAdjustFunding(task, -quota); err != nil {
 		logger.LogWarn(ctx, common.LogText("failed to refund the funding source, task %s: %s", task.TaskID, err.Error()))
 		return false
 	}
@@ -334,7 +338,7 @@ func RefundTaskQuota(ctx context.Context, task *model.Task, reason string) bool 
 
 	// 4. 记录日志
 	other := taskBillingOther(task)
-	appendTaskSubscriptionCharge(other, task, quota, 0)
+	appendTaskSubscriptionCharge(other, task, quota, 0, 0)
 	other.SetPublic("task_id", task.TaskID)
 	other.SetPublic("reason", reason)
 	model.RecordTaskBillingLog(model.RecordTaskBillingLogParams{
@@ -383,7 +387,8 @@ func RecalculateTaskQuota(ctx context.Context, task *model.Task, actualQuota int
 	))
 
 	// 调整资金来源
-	if err := taskAdjustFunding(task, quotaDelta); err != nil {
+	uncollected, err := taskAdjustFunding(task, quotaDelta)
+	if err != nil {
 		logger.LogError(ctx, common.LogText("failed to adjust funding for the difference, task %s: %s", task.TaskID, err.Error()))
 		return
 	}
@@ -410,7 +415,7 @@ func RecalculateTaskQuota(ctx context.Context, task *model.Task, actualQuota int
 		logQuota = -quotaDelta
 	}
 	other := taskBillingOther(task)
-	appendTaskSubscriptionCharge(other, task, preConsumedQuota, actualQuota)
+	appendTaskSubscriptionCharge(other, task, preConsumedQuota, actualQuota, uncollected)
 	other.SetPublic("task_id", task.TaskID)
 	other.SetPublic("pre_consumed_quota", preConsumedQuota)
 	other.SetPublic("actual_quota", actualQuota)

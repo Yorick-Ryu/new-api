@@ -185,10 +185,14 @@ func TestLegacySubscriptionMultiplierAsyncTaskAdjustsRoundedTotals(t *testing.T)
 	task := &model.Task{Quota: 1, PrivateData: model.TaskPrivateData{
 		BillingSource: BillingSourceSubscription, SubscriptionId: sub.Id, SubscriptionModelMultiplier: 1.5,
 	}}
-	require.NoError(t, taskAdjustFunding(task, 1))
+	uncollected, err := taskAdjustFunding(task, 1)
+	require.NoError(t, err)
+	assert.Zero(t, uncollected)
 	assertSubscriptionConsumption(t, sub.Id, 3)
 	task.Quota = 2
-	require.NoError(t, taskAdjustFunding(task, -2))
+	uncollected, err = taskAdjustFunding(task, -2)
+	require.NoError(t, err)
+	assert.Zero(t, uncollected)
 	assertSubscriptionConsumption(t, sub.Id, 0)
 }
 
@@ -378,7 +382,9 @@ func TestSubscriptionGroupOverridePerCallKeepsModelPriceAndOtherRatios(t *testin
 		BillingSource: BillingSourceSubscription, SubscriptionId: sub.Id,
 		SubscriptionModelMultiplier: 1, SubscriptionGroupRatio: 0.5,
 	}}
-	require.NoError(t, taskAdjustFunding(task, -100))
+	uncollected, err := taskAdjustFunding(task, -100)
+	require.NoError(t, err)
+	assert.Zero(t, uncollected)
 	assertSubscriptionConsumption(t, sub.Id, 0)
 }
 
@@ -519,6 +525,28 @@ func TestSubscriptionCappedSettlementDatabaseMatrix(t *testing.T) {
 }
 
 func runSubscriptionCappedSettlementCases(t *testing.T) {
+	t.Run("async_window_cap_with_multiplier", func(t *testing.T) {
+		_, _, _, sub := subscriptionMultiplierFixture(t, "{}", 100)
+		seedChannel(t, 1)
+		require.NoError(t, model.PostConsumeUserSubscriptionDelta(sub.Id, 30))
+		task := makeTask(1, 1, 20, 1, BillingSourceSubscription, sub.Id)
+		task.PrivateData.SubscriptionModelMultiplier = 1.5
+		require.NoError(t, model.DB.Create(task).Error)
+
+		RecalculateTaskQuota(t.Context(), task, 100, common.NewMessage("task settlement"))
+		assertSubscriptionConsumption(t, sub.Id, 100)
+		assert.Equal(t, 1000, getUserQuota(t, 1))
+		assert.Equal(t, 920, getTokenRemainQuota(t, 1))
+		require.NoError(t, model.DB.First(task, task.ID).Error)
+		assert.Equal(t, 100, task.Quota)
+		log := getLastLog(t)
+		require.NotNil(t, log)
+		var other map[string]any
+		require.NoError(t, common.UnmarshalJsonStr(log.Other, &other))
+		assert.EqualValues(t, 70, other["subscription_consumed"])
+		assert.EqualValues(t, 50, other["subscription_uncollected_quota"])
+	})
+
 	for _, tc := range []struct {
 		name, pref, override                  string
 		allow                                 bool
@@ -583,14 +611,16 @@ func runSubscriptionCappedSettlementCases(t *testing.T) {
 		session, apiErr := NewBillingSession(ctx, info, 20)
 		require.Nil(t, apiErr)
 		const callback = "test:fail_capped_subscription_update"
+		injected := errors.New("injected subscription update failure")
 		require.NoError(t, model.DB.Callback().Update().Before("gorm:update").Register(callback, func(tx *gorm.DB) {
 			if tx.Statement.Table == "user_subscriptions" {
-				tx.AddError(errors.New("injected subscription update failure"))
+				tx.AddError(injected)
 			}
 		}))
 		err := session.Settle(150)
 		require.NoError(t, model.DB.Callback().Update().Remove(callback))
-		require.ErrorContains(t, err, "injected subscription update failure")
+		require.ErrorIs(t, err, injected)
+		assert.NotContains(t, err.Error(), injected.Error())
 		assertSubscriptionConsumption(t, sub.Id, 20)
 		require.NoError(t, session.Settle(150))
 		assertSubscriptionConsumption(t, sub.Id, 100)
