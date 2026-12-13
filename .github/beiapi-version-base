@@ -1,4 +1,4 @@
-upstream_version=v1.0.0-rc.51
-upstream_commit=c9c6da2786b6a0912215127e78e28fbc6650c85f
-integration_commit=ffd0dea0e60da03803b5ea87f7b1dc1f8cdb9147
-revision=46
+upstream_version=v1.0.0-rc.52
+upstream_commit=04dfcbb7128982d78b63a2ecb15f6d20c7305f44
+integration_commit=d0314fdd12c569291806628102734318acf74b19
+revision=0
