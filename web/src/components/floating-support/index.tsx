@@ -28,6 +28,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import qrImage from '@/features/home/assets/support-qr.webp'
 import { useDialog } from '@/hooks/use-dialog'
 
 interface FloatingSupportProps {
@@ -106,7 +107,7 @@ export function FloatingSupport(props: FloatingSupportProps) {
           <img
             className='h-auto w-full'
             hidden={qrError}
-            src='/beiapi-home/assets/3a3296fc7db30a31.png'
+            src={qrImage}
             loading='lazy'
             decoding='async'
             width='983'

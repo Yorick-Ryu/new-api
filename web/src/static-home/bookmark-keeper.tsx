@@ -197,10 +197,14 @@ const celebrationMessages: Record<BookmarkMethod, string> = {
 
 export function BookmarkProvider({ children }: { children: ReactNode }) {
   const env = useMemo(() => detectEnv(), [])
-  const initial = useMemo(() => readPersistedState(), [])
-
-  const [saved, setSaved] = useState(initial.saved)
-  const [nudgeDismissed, setNudgeDismissed] = useState(initial.nudgeDismissed)
+  // Match the public HTML on first render, then restore this browser's choice.
+  const [saved, setSaved] = useState(false)
+  const [nudgeDismissed, setNudgeDismissed] = useState(false)
+  useEffect(() => {
+    const stored = readPersistedState()
+    setSaved(stored.saved)
+    setNudgeDismissed(stored.nudgeDismissed)
+  }, [])
   const [nudgeVisible, setNudgeVisible] = useState(false)
   const [open, setOpen] = useState(false)
   const [burstKey, setBurstKey] = useState(0)

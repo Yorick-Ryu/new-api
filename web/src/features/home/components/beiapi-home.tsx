@@ -49,6 +49,7 @@ import { cn } from '@/lib/utils'
 
 import '@/styles/beiapi-home.css'
 
+import poster from '../assets/codexbei-poster.avif'
 import { useHomeScrollReveal } from '../hooks/use-home-scroll-reveal'
 import { InstallationVideo } from './installation-video'
 import { ResearchHub } from './research-hub'
@@ -123,12 +124,7 @@ export function BeiAPIHome(props: { videoUrl?: string; guideUrl?: string }) {
 
   return (
     <div>
-      <link
-        rel='preload'
-        as='image'
-        href='/beiapi-home/assets/3af3c5d013189f31.jpg'
-        media='(min-width: 901px)'
-      />
+      <link rel='preload' as='image' href={poster} media='(min-width: 901px)' />
       <main className='beiapi-home' id='top' ref={mainRef}>
         <div className='home-scroll-progress' aria-hidden='true' />
         <section className='hero' aria-labelledby='hero-title'>

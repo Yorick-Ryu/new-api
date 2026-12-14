@@ -24,6 +24,8 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 
+import poster from '../assets/codexbei-poster.avif'
+
 const DEFAULT_VIDEO_DURATION = 76
 const chapters = [
   {
@@ -140,7 +142,7 @@ export function InstallationVideo(props: { src?: string; guideUrl?: string }) {
           controls
           playsInline
           preload='none'
-          poster='/beiapi-home/assets/3af3c5d013189f31.jpg'
+          poster={poster}
           aria-label={t(
             'CodexBei installation and setup: a 76-second Windows walkthrough'
           )}

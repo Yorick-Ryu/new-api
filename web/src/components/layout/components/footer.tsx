@@ -378,7 +378,8 @@ export function Footer(props: FooterProps) {
             )}
           >
             <span>
-              &copy; {currentYear} {props.copyrightOwner || displayName}
+              &copy; <time data-copyright-year=''>{currentYear}</time>{' '}
+              {props.copyrightOwner || displayName}
               {copyright && `. ${copyright}`}
             </span>
             <LegalLinks leadingSeparator />

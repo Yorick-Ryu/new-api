@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -26,9 +27,41 @@ import { pluginTailwindcss } from '@rsbuild/plugin-tailwindcss'
 const web = path.dirname(fileURLToPath(import.meta.url))
 const siteConfig = path.join(web, 'src/static-home/site-config.ts')
 
+const prerender = process.env.HOME_PRERENDER === '1'
+
+// Keep keys for the page and its closed dialogs, without shipping the console's dictionary.
+const copyFiles = [
+  'src/static-home/header.tsx',
+  'src/components/layout/components/footer.tsx',
+  'src/components/layout/components/public-footer.tsx',
+  'src/components/floating-support/index.tsx',
+  'src/components/theme-switch.tsx',
+  'src/components/ui/dialog.tsx',
+  'src/components/dialog.tsx',
+  ...readdirSync(path.join(web, 'src/features/home/components'))
+    .filter((name) => name.endsWith('.tsx'))
+    .map((name) => `src/features/home/components/${name}`),
+]
+const copy = copyFiles
+  .map((name) => readFileSync(path.join(web, name), 'utf8'))
+  .join('\n')
+const dictionary = JSON.parse(
+  readFileSync(path.join(web, 'src/i18n/locales/zh.json'), 'utf8')
+).translation
+const translations = Object.fromEntries(
+  Object.entries(dictionary).filter(([key]) => copy.includes(key))
+)
+
 export default defineConfig({
   plugins: [pluginReact(), pluginTailwindcss({ optimize: false })],
-  source: { entry: { index: './src/static-home/index.tsx' } },
+  source: {
+    entry: {
+      index: prerender
+        ? './src/static-home/render.tsx'
+        : './src/static-home/index.tsx',
+    },
+    define: { HOME_TRANSLATIONS: JSON.stringify(translations) },
+  },
   resolve: {
     alias: {
       '@': path.join(web, 'src'),
@@ -55,6 +88,10 @@ export default defineConfig({
   },
   server: { publicDir: false },
   output: {
-    distPath: { root: 'dist/static-home' },
+    target: prerender ? 'node' : 'web',
+    assetPrefix: '/',
+    inlineStyles: !prerender,
+    distPath: { root: prerender ? 'dist/home-render' : 'dist/static-home' },
+    ...(prerender ? { filename: { js: 'index.mjs' }, minify: false } : {}),
   },
 })

@@ -16,36 +16,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import i18next from 'i18next'
-import { createRoot } from 'react-dom/client'
-import { initReactI18next } from 'react-i18next'
+import { hydrateRoot } from 'react-dom/client'
 
-import { ThemeProvider } from '@/context/theme-provider'
-import { BeiAPIHome } from '@/features/home/components/beiapi-home'
-import zh from '@/i18n/locales/zh.json'
+import './styles.css'
+import { App } from './app'
+import { ready } from './i18n'
 
-import '@/styles/index.css'
-
-import { BookmarkProvider } from './bookmark-keeper'
-import { Header } from './header'
-import { homepageVideoUrl, installationGuideUrl } from './site-config'
-
-await i18next.use(initReactI18next).init({
-  lng: 'zhCN',
-  resources: { zhCN: zh },
-  interpolation: { escapeValue: false },
-  keySeparator: false,
-  nsSeparator: false,
-})
-
+await ready
 const root = document.querySelector('#root')
 if (!root) throw new Error('Missing homepage root')
-
-createRoot(root).render(
-  <ThemeProvider>
-    <BookmarkProvider>
-      <Header />
-      <BeiAPIHome videoUrl={homepageVideoUrl} guideUrl={installationGuideUrl} />
-    </BookmarkProvider>
-  </ThemeProvider>
-)
+// A cached build can outlive the calendar year used to render it.
+const year = root.querySelector('time[data-copyright-year]')
+if (year) year.textContent = String(new Date().getFullYear())
+hydrateRoot(root, <App />)

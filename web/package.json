@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "rsbuild dev",
     "build": "rsbuild build",
+    "build:static-home": "rsbuild build --config rsbuild.static-home.config.ts && HOME_PRERENDER=1 rsbuild build --config rsbuild.static-home.config.ts && node dist/home-render/index.mjs",
     "build:check": "bun check -b && rsbuild build",
     "typecheck": "bun check -b",
     "test:unit": "vitest run",
