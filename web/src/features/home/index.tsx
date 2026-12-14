@@ -92,7 +92,11 @@ export function Home() {
       if (player && video?.currentTime && !video.ended) {
         player.currentTime = video.currentTime
       }
+      const consult = shell.querySelector('.hero-consult-btn[aria-busy=true]')
       dismissHomeShell()
+      if (consult) {
+        hero?.querySelector<HTMLButtonElement>('.hero-consult-btn')?.click()
+      }
     }
     video?.addEventListener('pause', showPage)
     dialog?.addEventListener('close', showPage)

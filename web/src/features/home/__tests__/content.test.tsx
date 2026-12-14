@@ -60,13 +60,14 @@ async function renderHome(): Promise<void> {
     routeTree: root.addChildren([route]),
     history: createMemoryHistory({ initialEntries: ['/'] }),
   })
-  render(
+  const { container } = render(
     <QueryClientProvider client={client}>
       <ThemeProvider defaultTheme='light'>
         <RouterProvider router={router} />
       </ThemeProvider>
     </QueryClientProvider>
   )
+  container.id = 'root'
   await router.load()
 }
 
@@ -135,6 +136,29 @@ describe('configured homepage rendering', () => {
       ).toHaveLength(1)
     } finally {
       resolve()
+      shell.remove()
+    }
+  })
+  test('keeps the hero still and opens a consultation requested before startup', async () => {
+    const shell = document.createElement('div')
+    shell.id = 'home-shell'
+    const button = document.createElement('button')
+    button.className = 'hero-consult-btn'
+    button.setAttribute('aria-busy', 'true')
+    shell.append(button)
+    document.body.prepend(shell)
+    try {
+      await renderHome()
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Contact Bei · Consultation and support',
+      })
+      expect(dialog).toBeVisible()
+      expect(shell).not.toBeInTheDocument()
+      expect(document.querySelector('#root .hero')).toHaveAttribute(
+        'data-prerendered'
+      )
+      await userEvent.setup().keyboard('{Escape}')
+    } finally {
       shell.remove()
     }
   })

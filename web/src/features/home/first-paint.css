@@ -18,72 +18,73 @@ For commercial licensing, please contact support@quantumnous.com
 */
 body {
   margin: 0;
+  background: var(--background);
+  font-family: var(--font-body);
 }
 #home-shell {
-  --background: #fff;
-  --foreground: #111;
-  --muted-foreground: #555;
-  --primary: #39a6ef;
-  --primary-foreground: white;
-  --card: #fff;
-  --accent: #eef7ff;
-  --border: #e5e5e5;
-  --radius-xl: 24px;
-  --radius-lg: 12px;
-  --radius-4xl: 32px;
-  --overview-accent-2: #14b8a6;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   min-height: 100svh;
-}
-.dark #home-shell {
-  --background: #0a0a0a;
-  --foreground: #fafafa;
-  --muted-foreground: #aaa;
-  --card: #171717;
-  --accent: #182838;
-  --border: #303030;
 }
 #home-shell *,
 #home-shell *::before,
 #home-shell *::after {
   box-sizing: border-box;
 }
+/* Match the shared Card's text-sm metrics before the utility CSS arrives. */
+#home-shell [data-slot='card'] {
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+#home-shell button {
+  margin: 0;
+  letter-spacing: inherit;
+}
 #home-shell .early-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  position: absolute;
+  position: fixed;
   inset: 0 0 auto;
-  height: 64px;
+  margin-inline: auto;
+  max-width: 80rem;
+  padding-inline: 2rem;
+  height: 4rem;
   z-index: 1;
   font-weight: 600;
+  line-height: 1.25rem;
+  letter-spacing: -0.025em;
 }
 #home-shell .early-header a {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+}
+#home-shell .early-header img {
+  border-radius: var(--radius-lg);
 }
 #home-shell .early-header .btn {
   min-block-size: 32px;
   padding: 6px 14px;
   font-size: 12px;
+  font-weight: 500;
+  letter-spacing: normal;
+  box-shadow: none;
+}
+@media (max-width: 767px) {
+  #home-shell .early-header {
+    padding-inline: 1.5rem;
+  }
+}
+@media (max-width: 1023px) {
+  /* Mobile sign-in lives in the app menu. Keep the hero CTA available. */
+  #home-shell .early-header .btn {
+    display: none;
+  }
 }
 #home-shell .hero-enter {
   animation: none;
 }
-#home-shell .video-chapter {
-  background: transparent;
-}
-#home-shell .video-progress-rail {
-  height: 3px;
-}
-#home-shell .video-chapter-bar {
-  display: none;
-}
-#home-shell .hero-video svg,
-#home-shell .hero-intro svg {
-  width: 16px;
-  height: 16px;
+#home-shell .hero-consult-btn[aria-busy='true'] {
+  cursor: progress;
 }
 #home-shell ~ #root {
   display: none;

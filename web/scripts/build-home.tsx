@@ -28,6 +28,14 @@ import { HomeHero } from '../src/features/home/components/home-hero'
 import { ServiceDetails } from '../src/features/home/components/service-details'
 import { convertDetectedLanguage } from '../src/i18n/languages'
 import { resolveSiteName } from '../src/lib/constants'
+import {
+  THEME_PRESET_VALUES,
+  THEME_FONT_VALUES,
+  THEME_RADIUS_VALUES,
+  THEME_SCALE_VALUES,
+  PRESET_DEFAULT_FONT,
+} from '../src/lib/theme-customization'
+import { THEME_STORAGE_KEYS } from '../src/lib/theme-storage'
 
 // The build runs without a router, account or API. Only public links belong here.
 const i18n = createInstance()
@@ -35,9 +43,9 @@ await i18n.init({ lng: 'cimode', resources: {}, nsSeparator: false })
 const markup = renderToStaticMarkup(
   <I18nextProvider i18n={i18n}>
     <div id='home-shell' className='beiapi-home' translate='no'>
-      <header className='wrap early-header'>
+      <header className='early-header'>
         <a href='/'>
-          <img width='32' height='32' src='/beiapi.svg' alt='' />
+          <img width='28' height='28' src='/beiapi.svg' alt='' />
           __site__
         </a>
         <a className='btn btn-primary' href='/sign-in'>
@@ -69,10 +77,10 @@ const poster = readdirSync('dist/static/image').find((name) =>
 )
 if (!poster) throw new Error('Homepage build is missing the AVIF poster')
 const video = shell.querySelector('video')
-const campus = shell.querySelector('a[href="#campus-partner"]')
-if (!video || !campus) throw new Error('Incomplete homepage hero')
+const campus = shell.querySelectorAll('a[href="#campus-partner"]')
+if (!video || !campus.length) throw new Error('Incomplete homepage hero')
 video.poster = `/static/image/${poster}`
-campus.setAttribute('href', '/campus-partner')
+for (const link of campus) link.setAttribute('href', '/campus-partner')
 
 // Keep the same mobile breakpoints and hero geometry as the interactive version.
 const sheet = postcss.parse(readFileSync('src/styles/beiapi-home.css', 'utf8'))
@@ -85,14 +93,58 @@ sheet.walkAtRules((rule) => {
 sheet.walkRules((rule) => {
   const selectors = rule.selectors.filter(
     (selector) =>
-      !selector.includes(':') &&
+      !selector.replace(':not(:last-child)', '').includes(':') &&
       document.querySelector(selector.replace(/^\.dark /, ''))
   )
   if (!selectors.length) rule.remove()
   else rule.selectors = selectors
 })
+// Read the same compiled theme values as the app, including dark mode and
+// saved presets. Do not maintain a second palette for the first frame.
+const themeFile = readdirSync('dist/static/css').find((name) =>
+  /^index\.[\da-f]+\.css$/.test(name)
+)
+if (!themeFile) throw new Error('Missing application stylesheet')
+const appStyles = postcss.parse(
+  readFileSync(`dist/static/css/${themeFile}`, 'utf8')
+)
+const theme = postcss.root()
+const tokens = new Set(
+  [...sheet.toString().matchAll(/var\((--[\w-]+)/g)].map((match) => match[1])
+)
+for (const name of [
+  // Some presets alias the overview gradient to the chart palette.
+  '--chart-1',
+  '--chart-2',
+  '--radius',
+  '--text-sm',
+  '--text-sm--line-height',
+  '--font-body',
+  '--font-ui-sans',
+  '--font-public-sans',
+  '--font-serif',
+  'color-scheme',
+  'font-feature-settings',
+]) {
+  tokens.add(name)
+}
+appStyles.walkRules((rule) => {
+  if (!/^(:root|\.dark$|(?:\.dark )?\[data-theme-)/.test(rule.selector)) return
+  const selected = rule.clone({ nodes: [] })
+  for (const node of rule.nodes) {
+    if (node.type === 'decl' && tokens.has(node.prop)) {
+      selected.append(node.clone())
+    }
+  }
+  if (selected.nodes.length) theme.append(selected)
+})
+appStyles.walkAtRules('font-face', (rule) => {
+  theme.append(rule.clone())
+})
 const css = (
-  readFileSync('src/features/home/first-paint.css', 'utf8') + sheet.toString()
+  theme.toString() +
+  readFileSync('src/features/home/first-paint.css', 'utf8') +
+  sheet.toString()
 )
   .replaceAll(/\/\*[\s\S]*?\*\//g, '')
   .replaceAll(/\s+/g, ' ')
@@ -142,6 +194,39 @@ for (const node of localizedNodes(shell)) {
 }
 delete translations.zhCN
 
+const preferences = {
+  preset: [...THEME_PRESET_VALUES],
+  font: [...THEME_FONT_VALUES],
+  radius: [...THEME_RADIUS_VALUES],
+  scale: [...THEME_SCALE_VALUES],
+}
+const themeOptions = Object.entries(preferences).map(([axis, values]) => ({
+  axis,
+  values,
+  key: THEME_STORAGE_KEYS[axis as keyof typeof preferences],
+}))
+function applyPreferences(
+  options: typeof themeOptions,
+  defaults: Record<string, string | undefined>
+) {
+  try {
+    for (const { axis, key, values } of options) {
+      const value = localStorage.getItem(key)
+      if (
+        value &&
+        value !== 'default' &&
+        (values as string[]).includes(value)
+      ) {
+        document.body.setAttribute(`data-theme-${axis}`, value)
+      }
+    }
+    const data = document.body.dataset
+    data.themeFont ??= defaults[data.themePreset ?? ''] ?? 'system'
+  } catch {
+    // Blocked storage uses the default theme.
+  }
+}
+
 function activate(
   root: HTMLElement,
   labels: Record<string, string[]>,
@@ -171,6 +256,11 @@ function activate(
   const service = root.querySelector('button[aria-haspopup="dialog"]')
   const dialog = root.querySelector('dialog')
   service?.addEventListener('click', () => dialog?.showModal())
+  // The support dialog loads its QR code on demand after React takes over.
+  const consult = root.querySelector('.hero-consult-btn')
+  consult?.addEventListener('click', () =>
+    consult.setAttribute('aria-busy', 'true')
+  )
   const video = root.querySelector('video')
   if (!video) return
   for (const button of root.querySelectorAll<HTMLButtonElement>(
@@ -183,12 +273,13 @@ function activate(
   }
 }
 const labels = JSON.stringify(translations).replaceAll('<', '\\u003c')
+const setupTheme = `(${applyPreferences.toString()})(${JSON.stringify(themeOptions)},${JSON.stringify(PRESET_DEFAULT_FONT)})`
 const script = `(${activate.toString()})(document.querySelector("#home-shell"),${
   labels
 },${convertDetectedLanguage.toString()},${localizedNodes.toString()})`
 writeFileSync(
   'dist/home-shell.html',
-  `<style id="home-critical">${css}</style>${shell.outerHTML}<script>${
+  `<style id="home-critical">${css}</style><script>${setupTheme}</script>${shell.outerHTML}<script>${
     script
   }</script>`
 )

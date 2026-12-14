@@ -17,7 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import {
+  Agreement01Icon,
   ArrowRight01Icon,
+  BankIcon,
+  GiftIcon,
+  UserGroupIcon,
   ArrowRight02Icon,
   ArrowUpRight01Icon,
 } from '@hugeicons/core-free-icons'
@@ -26,6 +30,7 @@ import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 
 import { CODEX_INSTALLATION_GUIDE_URL } from '../constants'
 import { InstallationVideo } from './installation-video'
@@ -35,6 +40,8 @@ type HomeHeroProps = {
   signInLink: ReactElement
   serviceOpen?: boolean
   onServiceClick?: () => void
+  communityOpen?: boolean
+  onCommunityClick?: () => void
 }
 
 // Render the same hero at build time and when the interactive route takes over.
@@ -43,6 +50,8 @@ export function HomeHero({
   signInLink,
   serviceOpen = false,
   onServiceClick,
+  communityOpen = false,
+  onCommunityClick,
 }: HomeHeroProps) {
   const { t } = useTranslation()
   return (
@@ -143,6 +152,95 @@ export function HomeHero({
           <InstallationVideo />
         </div>
       </div>
+      <section
+        className='wrap hero-services'
+        aria-labelledby='hero-services-title'
+        data-reveal=''
+      >
+        <div className='hero-services-head'>
+          <h2 className='hero-services-title' id='hero-services-title'>
+            {t('Research AI access for labs and businesses')}
+          </h2>
+          <Button
+            className='hero-consult-btn btn-arrow-group'
+            type='button'
+            aria-haspopup='dialog'
+            aria-expanded={communityOpen}
+            variant='ghost'
+            onClick={onCommunityClick}
+          >
+            {t('Discuss a partnership')}
+            <HugeiconsIcon
+              icon={ArrowRight01Icon}
+              aria-hidden='true'
+              className='btn-arrow'
+            />
+          </Button>
+        </div>
+        <div className='hero-services-row'>
+          <Card className='hero-service-item'>
+            <span className='hero-service-icon' aria-hidden='true'>
+              <HugeiconsIcon icon={BankIcon} aria-hidden='true' />
+            </span>
+            <span className='hero-service-copy'>
+              <strong>{t('Centralized purchasing')}</strong>
+              <span>{t('Business bank transfers supported')}</span>
+            </span>
+          </Card>
+          <Card className='hero-service-item'>
+            <span className='hero-service-icon' aria-hidden='true'>
+              <HugeiconsIcon icon={UserGroupIcon} aria-hidden='true' />
+            </span>
+            <span className='hero-service-copy'>
+              <strong>{t('Team access')}</strong>
+              <span>{t('Shared setup and guidance')}</span>
+            </span>
+          </Card>
+          <Card className='hero-service-item'>
+            <span className='hero-service-icon' aria-hidden='true'>
+              <HugeiconsIcon icon={Agreement01Icon} aria-hidden='true' />
+            </span>
+            <span className='hero-service-copy'>
+              <strong>{t('Partnership support')}</strong>
+              <span>
+                {t('For research groups, laboratories and businesses')}
+              </span>
+            </span>
+          </Card>
+        </div>
+      </section>
+      <a
+        className='wrap hero-referral'
+        href='#campus-partner'
+        aria-label={t('View the campus partner program and how to join')}
+        data-reveal=''
+      >
+        <span className='hero-referral-copy'>
+          <span className='hero-referral-icon-wrap' aria-hidden='true'>
+            <HugeiconsIcon
+              icon={GiftIcon}
+              aria-hidden='true'
+              className='hero-referral-icon'
+            />
+          </span>
+          <span>
+            {t('Campus partners:')}
+            <strong>
+              {t(
+                'Friends get a 5% discount coupon; you earn up to 50% commission'
+              )}
+            </strong>
+          </span>
+        </span>
+        <span className='hero-referral-link'>
+          <span>{t('How to participate')}</span>
+          <HugeiconsIcon
+            icon={ArrowRight01Icon}
+            aria-hidden='true'
+            className='hero-referral-arrow'
+          />
+        </span>
+      </a>
     </>
   )
 }
