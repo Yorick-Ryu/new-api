@@ -87,8 +87,10 @@ main.beiapi-home {
 }
 /* Apply palette changes in one paint while preserving ordinary hover transitions. */
 html[data-switching-theme]:has(.beiapi-home) :is(.beiapi-home *, header *),
-html[data-switching-theme]:has(.beiapi-home) :is(.beiapi-home *, header *)::before,
-html[data-switching-theme]:has(.beiapi-home) :is(.beiapi-home *, header *)::after {
+html[data-switching-theme]:has(.beiapi-home)
+  :is(.beiapi-home *, header *)::before,
+html[data-switching-theme]:has(.beiapi-home)
+  :is(.beiapi-home *, header *)::after {
   transition: none !important;
 }
 .beiapi-home a {
@@ -318,6 +320,9 @@ html[data-switching-theme]:has(.beiapi-home) :is(.beiapi-home *, header *)::afte
 @media (prefers-reduced-motion: no-preference) {
   .beiapi-home .hero-enter {
     animation: beiapi-hero-rise 0.38s var(--home-ease-out) backwards;
+  }
+  .beiapi-home .hero[data-prerendered] .hero-enter {
+    animation: none;
   }
   .beiapi-home .hero-enter-1 {
     animation-delay: 0ms;

@@ -23,6 +23,7 @@ import { isHttpUrl } from '@/lib/content-format'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import { getHomePageContent } from '../api'
+import { takeContentRequest } from '../startup'
 import type { HomePageContentResult } from '../types'
 
 const STORAGE_KEY = 'home_page_content'
@@ -46,7 +47,7 @@ export function useHomePageContent(): HomePageContentResult {
       }
 
       try {
-        const response = await getHomePageContent()
+        const response = await (takeContentRequest() ?? getHomePageContent())
         const { success, data } = response
 
         if (!mounted) return

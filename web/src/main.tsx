@@ -21,6 +21,7 @@ import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import ReactDOM from 'react-dom/client'
 
+import { dismissHomeShell, startHomeRequests } from '@/features/home/startup'
 import { installBuildMetadata } from '@/lib/build-metadata'
 import { applySystemBranding } from '@/lib/dom-utils'
 import '@/lib/dayjs'
@@ -59,6 +60,19 @@ const router = createRouter({
   defaultPreload: 'intent',
   defaultPreloadStaleTime: 0,
 })
+
+if (document.querySelector('#home-shell')) {
+  startHomeRequests()
+  const unsubscribe = router.subscribe('onResolved', ({ toLocation }) => {
+    if (
+      toLocation.pathname !== '/' ||
+      router.state.matches.some((m) => m.status === 'error')
+    ) {
+      dismissHomeShell()
+    }
+    unsubscribe()
+  })
+}
 
 // Register the router instance for type safety
 declare module '@tanstack/react-router' {

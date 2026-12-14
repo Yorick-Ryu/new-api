@@ -218,6 +218,7 @@ export function InstallationVideo() {
           <Button
             key={chapter.start}
             className='video-chapter'
+            data-start={chapter.start}
             variant='ghost'
             aria-label={t(chapter.accessibleLabel)}
             aria-current={currentChapter === index}

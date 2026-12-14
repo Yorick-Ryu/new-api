@@ -36,7 +36,7 @@ describe('installation video chapters', () => {
     expect(video).toHaveAttribute('preload', 'none')
     expect(video).toHaveAttribute(
       'poster',
-      'https://assets.xiaobeiapi.com/beiapi-home/assets/3af3c5d013189f31.jpg'
+      expect.stringMatching(/codexbei-poster\.avif$/)
     )
     expect(video.querySelector('source')).toHaveAttribute(
       'src',

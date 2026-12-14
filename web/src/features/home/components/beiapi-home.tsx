@@ -49,13 +49,15 @@ import { cn } from '@/lib/utils'
 
 import '@/styles/beiapi-home.css'
 
+import supportQR from '../assets/support-qr.webp'
 import {
   CODEX_INSTALLATION_GUIDE_URL,
   CODEX_INSTALLATION_POSTER_URL,
 } from '../constants'
 import { useHomeScrollReveal } from '../hooks/use-home-scroll-reveal'
-import { InstallationVideo } from './installation-video'
+import { HomeHero } from './home-hero'
 import { ResearchHub } from './research-hub'
+import { ServiceDetails } from './service-details'
 
 const processSteps = [
   {
@@ -135,102 +137,12 @@ export function BeiAPIHome() {
       <main className='beiapi-home' id='top' ref={mainRef}>
         <div className='home-scroll-progress' aria-hidden='true' />
         <section className='hero' aria-labelledby='hero-title'>
-          <div className='hero-backdrop' aria-hidden='true' />
-          <div className='hero-grid' aria-hidden='true' />
-          <div className='wrap hero-inner'>
-            <div className='hero-intro'>
-              <p className='hero-eyebrow hero-enter hero-enter-1'>
-                <span className='hero-beacon' aria-hidden='true'>
-                  <span className='hero-beacon-ring' />
-                  <span className='hero-beacon-dot' />
-                </span>
-                <span>{t('AI tools and access services for researchers')}</span>
-              </p>
-              <h1 className='hero-h1 hero-enter hero-enter-2' id='hero-title'>
-                {systemName}
-              </h1>
-              <p className='hero-copy hero-enter hero-enter-3'>
-                {t(
-                  'AI tool access, setup guidance and support for graduate students, PhD students and researchers, helping with literature, academic writing, code debugging and data analysis.'
-                )}
-              </p>
-              <ul
-                className='hero-tags hero-enter hero-enter-4'
-                aria-label={t('Key features')}
-              >
-                <li>{t('Research workflow support')}</li>
-                <li>{t('Tool setup guidance')}</li>
-                <li>{t('Tutorials and support')}</li>
-              </ul>
-              <div className='btn-row hero-enter hero-enter-5'>
-                <Button
-                  className='btn btn-primary btn-arrow-group'
-                  variant='default'
-                  role='link'
-                  render={<Link to='/sign-in' />}
-                >
-                  {t('Get started')}
-                  <HugeiconsIcon
-                    icon={ArrowRight02Icon}
-                    aria-hidden='true'
-                    className='btn-arrow'
-                  />
-                </Button>
-                <Button
-                  className='btn btn-outline'
-                  type='button'
-                  aria-haspopup='dialog'
-                  aria-expanded={modal === 'service'}
-                  variant='outline'
-                  onClick={() => setModal('service')}
-                >
-                  {t('About the service')}
-                </Button>
-              </div>
-              <nav
-                className='hero-shortcuts hero-enter hero-enter-6'
-                aria-label={t('Guides and rewards')}
-              >
-                <a
-                  className='hero-shortcut'
-                  href={CODEX_INSTALLATION_GUIDE_URL}
-                  target='_blank'
-                  rel='noopener noreferrer'
-                >
-                  <span className='shortcut-title'>
-                    <span>{t('Codex installation guide')}</span>
-                    <HugeiconsIcon
-                      icon={ArrowUpRight01Icon}
-                      aria-hidden='true'
-                      className='shortcut-arrow'
-                    />
-                  </span>
-                  <span className='shortcut-desc'>
-                    {t('Installation and one-click setup')}
-                  </span>
-                </a>
-                <a className='hero-shortcut' href='#campus-partner'>
-                  <span className='shortcut-title'>
-                    <span>{t('Campus partners')}</span>
-                    <HugeiconsIcon
-                      icon={ArrowRight01Icon}
-                      aria-hidden='true'
-                      className='shortcut-arrow shortcut-arrow-inline'
-                    />
-                  </span>
-                  <span className='shortcut-desc'>
-                    {t('Savings for friends. Commission for you.')}
-                  </span>
-                </a>
-              </nav>
-            </div>
-            <div
-              className='hero-visual hero-enter hero-enter-visual'
-              aria-label={t('Codex installation video')}
-            >
-              <InstallationVideo />
-            </div>
-          </div>
+          <HomeHero
+            systemName={systemName}
+            signInLink={<Link to='/sign-in' />}
+            serviceOpen={modal === 'service'}
+            onServiceClick={() => setModal('service')}
+          />
           <section
             className='wrap hero-services'
             aria-labelledby='hero-services-title'
@@ -600,7 +512,7 @@ export function BeiAPIHome() {
                   className='btn btn-outline'
                   variant='outline'
                   role='link'
-                  render={<a href='https://pay.ldxp.cn/shop/xiaobeiapi' />}
+                  render={<Link to='/plans' />}
                 >
                   {t('Buy a plan')}
                 </Button>
@@ -988,6 +900,7 @@ export function BeiAPIHome() {
       </main>
       <PublicFooter />
       <FloatingSupport
+        qrSrc={supportQR}
         open={modal === 'community'}
         onOpenChange={(open) =>
           open ? setModal('community') : modalHandlers.reset()
@@ -1012,77 +925,7 @@ export function BeiAPIHome() {
           </>
         }
       >
-        <div className='service-body'>
-          <section
-            className='service-region'
-            aria-labelledby='service-region-title'
-          >
-            <div className='service-region-heading'>
-              <h3 id='service-region-title'>
-                {t('Service region and audience')}
-              </h3>
-            </div>
-            <p>
-              {t('This service is')}
-              <strong>{t('only for users outside mainland China')}</strong>
-              {t('and provides research and learning assistance.')}
-            </p>
-            <p className='service-region-note'>
-              {t(
-                'Before use, confirm that local laws and the relevant model service terms permit the service.'
-              )}
-            </p>
-          </section>
-          <div className='service-principles'>
-            <section className='service-principle'>
-              <span className='service-index' aria-hidden='true'>
-                01
-              </span>
-              <div>
-                <h3>{t('For research and learning assistance')}</h3>
-                <p>
-                  {t(
-                    'Supports literature organization, academic expression, debugging and data analysis. Follow academic standards. Do not use it for ghostwriting, data fabrication or illegal activities.'
-                  )}
-                </p>
-              </div>
-            </section>
-            <section className='service-principle'>
-              <span className='service-index' aria-hidden='true'>
-                02
-              </span>
-              <div>
-                <h3>{t('Verify output independently')}</h3>
-                <p>
-                  {t(
-                    'AI output may contain errors, omissions or fabricated citations. It is not professional advice or a research conclusion. Verify facts, citations, code and data, and take responsibility for your final use and publications.'
-                  )}
-                </p>
-              </div>
-            </section>
-            <section className='service-principle'>
-              <span className='service-index' aria-hidden='true'>
-                03
-              </span>
-              <div>
-                <h3>{t('Protect research materials')}</h3>
-                <p>
-                  {t(
-                    'Do not submit state secrets, unauthorized personal information, confidential research or other material you are not entitled to process. Obtain permission and anonymize material before uploading.'
-                  )}
-                </p>
-              </div>
-            </section>
-          </div>
-          <div className='service-disclaimer'>
-            <h3>{t('Responsibility statement')}</h3>
-            <p>
-              {t(
-                'We provide AI tool access, setup guidance and support, without guaranteeing output accuracy, completeness or specific research outcomes. This notice does not exclude or limit our legal responsibilities.'
-              )}
-            </p>
-          </div>
-        </div>
+        <ServiceDetails />
       </Dialog>
     </div>
   )

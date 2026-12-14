@@ -31,6 +31,7 @@ import {
 import { useDialog } from '@/hooks/use-dialog'
 
 interface FloatingSupportProps {
+  qrSrc?: string
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }
@@ -106,7 +107,10 @@ export function FloatingSupport(props: FloatingSupportProps) {
           <img
             className='h-auto w-full'
             hidden={qrError}
-            src='https://assets.xiaobeiapi.com/beiapi-home/assets/3a3296fc7db30a31.png'
+            src={
+              props.qrSrc ??
+              'https://assets.xiaobeiapi.com/beiapi-home/assets/3a3296fc7db30a31.png'
+            }
             loading='lazy'
             decoding='async'
             width='983'

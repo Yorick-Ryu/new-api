@@ -1,0 +1,111 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+body {
+  margin: 0;
+}
+#home-shell {
+  --background: #fff;
+  --foreground: #111;
+  --muted-foreground: #555;
+  --primary: #39a6ef;
+  --primary-foreground: white;
+  --card: #fff;
+  --accent: #eef7ff;
+  --border: #e5e5e5;
+  --radius-xl: 24px;
+  --radius-lg: 12px;
+  --radius-4xl: 32px;
+  --overview-accent-2: #14b8a6;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  min-height: 100svh;
+}
+.dark #home-shell {
+  --background: #0a0a0a;
+  --foreground: #fafafa;
+  --muted-foreground: #aaa;
+  --card: #171717;
+  --accent: #182838;
+  --border: #303030;
+}
+#home-shell *,
+#home-shell *::before,
+#home-shell *::after {
+  box-sizing: border-box;
+}
+#home-shell .early-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  position: absolute;
+  inset: 0 0 auto;
+  height: 64px;
+  z-index: 1;
+  font-weight: 600;
+}
+#home-shell .early-header a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#home-shell .early-header .btn {
+  min-block-size: 32px;
+  padding: 6px 14px;
+  font-size: 12px;
+}
+#home-shell .hero-enter {
+  animation: none;
+}
+#home-shell .video-chapter {
+  background: transparent;
+}
+#home-shell .video-progress-rail {
+  height: 3px;
+}
+#home-shell .video-chapter-bar {
+  display: none;
+}
+#home-shell .hero-video svg,
+#home-shell .hero-intro svg {
+  width: 16px;
+  height: 16px;
+}
+#home-shell ~ #root {
+  display: none;
+}
+#home-shell dialog {
+  margin: auto;
+  max-width: min(32rem, 92vw);
+  max-height: 85svh;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  color: var(--foreground);
+}
+#home-shell dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+#home-shell dialog h2 {
+  margin-bottom: 16px;
+  font-size: 1rem;
+}
+#home-shell dialog form {
+  margin-top: 16px;
+  text-align: right;
+}

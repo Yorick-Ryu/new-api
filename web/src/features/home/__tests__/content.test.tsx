@@ -44,6 +44,7 @@ import { STATUS_QUERY_KEY } from '@/lib/status-query'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { Home } from '..'
+import { startHomeRequests, takeSetupRequest } from '../startup'
 
 let client: QueryClient
 const homeResponse = { success: true, data: '' }
@@ -99,6 +100,44 @@ afterEach(async () => {
 })
 
 describe('configured homepage rendering', () => {
+  test('keeps the static hero until the early homepage request resolves, without fetching twice', async () => {
+    const shell = document.createElement('div')
+    shell.id = 'home-shell'
+    shell.textContent = 'Static hero'
+    document.body.prepend(shell)
+    let resolve = () => {}
+    const pending = new Promise<void>((done) => {
+      resolve = done
+    })
+    vi.mocked(api.get).mockImplementation(async (url) => {
+      if (url === '/api/home_page_content') await pending
+      return { data: { success: true, data: '' } }
+    })
+    try {
+      startHomeRequests()
+      expect(vi.mocked(api.get).mock.calls.map(([url]) => url)).toEqual([
+        '/api/setup',
+        '/api/home_page_content',
+      ])
+      await takeSetupRequest()
+      expect(takeSetupRequest()).toBeUndefined()
+      await renderHome()
+      expect(shell).toBeVisible()
+      resolve()
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Bei API' })
+      ).toBeVisible()
+      expect(shell).not.toBeInTheDocument()
+      expect(
+        vi
+          .mocked(api.get)
+          .mock.calls.filter(([url]) => url === '/api/home_page_content')
+      ).toHaveLength(1)
+    } finally {
+      resolve()
+      shell.remove()
+    }
+  })
   test('empty content replaces a cached iframe with the native homepage', async () => {
     localStorage.setItem('home_page_content', 'https://old.example/home')
     await renderHome()
@@ -367,6 +406,11 @@ describe('configured homepage rendering', () => {
     const image = within(dialog).getByRole('img', {
       name: 'Bei WeChat contact QR codes',
     })
+    expect(image).toHaveAttribute('loading', 'lazy')
+    expect(image).toHaveAttribute(
+      'src',
+      expect.stringMatching(/support-qr\.webp$/)
+    )
     fireEvent.error(image)
     expect(
       within(dialog).getByText(
@@ -417,6 +461,9 @@ describe('configured homepage rendering', () => {
     const pricing = await screen.findByRole('region', {
       name: 'Cache hits can significantly reduce your research API costs.',
     })
+    expect(
+      within(pricing).getByRole('link', { name: 'Buy a plan' })
+    ).toHaveAttribute('href', '/plans')
     const recommended = within(pricing).getByText('Recommended')
     expect(recommended.closest('button')).toBeNull()
     expect(
