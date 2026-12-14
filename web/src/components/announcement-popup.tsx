@@ -16,15 +16,24 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useState } from 'react'
+import { useMutation } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
 import { RichContent } from '@/components/rich-content'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import type { AnnouncementItem } from '@/features/dashboard/types'
 import { useStatus } from '@/hooks/use-status'
+import {
+  isPopupLink,
+  popupFields,
+  primaryPlaceholder,
+} from '@/lib/announcement-popup'
+import { api } from '@/lib/api'
+import { requireServerSuccess } from '@/lib/server-error-message'
 import { formatDateTimeObject } from '@/lib/time'
+import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
 type AnnouncementPopupProps = {
@@ -32,31 +41,93 @@ type AnnouncementPopupProps = {
   onAcknowledge: () => void
 }
 
-export function AnnouncementPopup(props: AnnouncementPopupProps) {
+const buttonClass =
+  'h-auto min-h-8 min-w-0 whitespace-normal [overflow-wrap:anywhere]'
+
+export function AnnouncementPopup({
+  announcement,
+  onAcknowledge,
+}: AnnouncementPopupProps) {
   const { t } = useTranslation()
+  const [showDetails, setShowDetails] = useState(false)
+  const fields = popupFields(announcement, t)
+  const action = fields.popupAction
+  const cancel = fields.cancelLabel || (action === 'close' ? '' : t('Not now'))
+  const primary = fields.primaryLabel || primaryPlaceholder(action, t)
+  const details = fields.detailsContent
+  const markdown = /^https?:\/\/[^\s<>]+$/iu.test(details)
+    ? `![${t('QR code')}](<${details}>)`
+    : details
   return (
     <Dialog
+      key={showDetails ? 'details' : 'main'}
       open
       onOpenChange={(open) => {
-        if (!open) props.onAcknowledge()
+        if (!open) onAcknowledge()
       }}
-      title={t('Important announcement')}
+      title={
+        showDetails
+          ? fields.detailsTitle || t('Details')
+          : fields.popupTitle || t('Important announcement')
+      }
+      titleClassName='[overflow-wrap:anywhere]'
       description={
-        props.announcement.publishDate
-          ? `${t('Published:')} ${formatDateTimeObject(new Date(props.announcement.publishDate))}`
+        !showDetails && announcement.publishDate
+          ? `${t('Published:')} ${formatDateTimeObject(new Date(announcement.publishDate))}`
           : undefined
       }
       contentClassName='sm:max-w-xl'
-      bodyClassName='space-y-4 break-words'
+      bodyClassName='space-y-4 break-words [&_img]:mx-auto [&_img]:h-auto [&_img]:max-w-full'
+      footerClassName='sm:flex-wrap'
       footer={
-        <Button onClick={props.onAcknowledge}>{t('I understand')}</Button>
+        showDetails ? (
+          <Button className={buttonClass} onClick={onAcknowledge}>
+            {fields.confirmLabel || t('I understand')}
+          </Button>
+        ) : (
+          <>
+            {cancel && (
+              <Button
+                className={buttonClass}
+                variant='outline'
+                onClick={onAcknowledge}
+              >
+                {cancel}
+              </Button>
+            )}
+            {action === 'link' && isPopupLink(fields.linkUrl) ? (
+              <a
+                className={cn(buttonVariants(), buttonClass)}
+                href={fields.linkUrl}
+                target='_blank'
+                rel='noopener noreferrer'
+                onClick={onAcknowledge}
+              >
+                {primary}
+              </a>
+            ) : (
+              <Button
+                className={buttonClass}
+                onClick={() => {
+                  if (action === 'details' && details) setShowDetails(true)
+                  else onAcknowledge()
+                }}
+              >
+                {primary}
+              </Button>
+            )}
+          </>
+        )
       }
     >
-      <RichContent breaks content={props.announcement.content} />
-      {props.announcement.extra && (
+      <RichContent
+        breaks
+        content={showDetails ? markdown : announcement.content}
+      />
+      {!showDetails && announcement.extra && (
         <RichContent
           breaks
-          content={props.announcement.extra}
+          content={announcement.extra}
           className='text-muted-foreground border-t pt-4'
         />
       )}
@@ -64,7 +135,62 @@ export function AnnouncementPopup(props: AnnouncementPopupProps) {
   )
 }
 
+function TargetedReminder() {
+  const { mutate, data, reset, isIdle } = useMutation({
+    mutationFn: async () => {
+      const response = await api.post<{
+        success: boolean
+        data: AnnouncementItem | null
+      }>('/api/user/self/announcement-popup')
+      return requireServerSuccess(response.data).data
+    },
+    retry: false,
+    gcTime: 0,
+    meta: { errorToast: false },
+  })
+
+  useEffect(() => {
+    if (!isIdle) return
+    // Claim only when the tab can display the popup. Wait for other dialogs
+    // (including a closing public announcement) to release their focus trap.
+    const observer = new MutationObserver(tryClaim)
+    function stop() {
+      observer.disconnect()
+      document.removeEventListener('visibilitychange', tryClaim)
+    }
+    function tryClaim() {
+      if (
+        document.hidden ||
+        document.querySelector('[role="dialog"],[role="alertdialog"]')
+      ) {
+        return
+      }
+      stop()
+      mutate()
+    }
+    const timer = window.setTimeout(() => {
+      observer.observe(document.body, { childList: true, subtree: true })
+      document.addEventListener('visibilitychange', tryClaim)
+      tryClaim()
+    }, 0)
+    return () => {
+      window.clearTimeout(timer)
+      stop()
+    }
+  }, [isIdle, mutate])
+
+  if (!data) return null
+  return (
+    <AnnouncementPopup
+      key={data.id}
+      announcement={data}
+      onAcknowledge={reset}
+    />
+  )
+}
+
 function UserAnnouncementReminder(props: {
+  hasTargeted: boolean
   userId: number
   announcements: AnnouncementItem[]
 }) {
@@ -103,7 +229,7 @@ function UserAnnouncementReminder(props: {
     }))
     .find((item) => !acknowledged.includes(item.revision))
 
-  if (!pending) return null
+  if (!pending) return props.hasTargeted ? <TargetedReminder /> : null
 
   const acknowledge = () => {
     const next = [...acknowledged, pending.revision]
@@ -139,6 +265,7 @@ export function AnnouncementReminder() {
   return (
     <UserAnnouncementReminder
       key={userId}
+      hasTargeted={status.has_targeted_popups === true}
       userId={userId}
       announcements={
         Array.isArray(status.announcements)

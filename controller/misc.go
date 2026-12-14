@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -140,7 +141,7 @@ func GetStatus(c *gin.Context) {
 		data["api_info"] = console_setting.GetApiInfo()
 	}
 	if cs.AnnouncementsEnabled {
-		data["announcements"] = console_setting.GetAnnouncements()
+		data["announcements"], data["has_targeted_popups"] = console_setting.GetAnnouncements()
 	}
 	if cs.FAQEnabled {
 		data["faq"] = console_setting.GetFAQ()
@@ -395,4 +396,22 @@ func ResetPassword(c *gin.Context) {
 		"data":    password,
 	})
 	return
+}
+
+// ClaimAnnouncementPopup returns at most one delivery for this signed-in account.
+func ClaimAnnouncementPopup(c *gin.Context) {
+	userID := c.GetInt("id")
+	popups := console_setting.TargetedPopups(userID, time.Now())
+	for _, popup := range popups {
+		claimed, err := model.ClaimAnnouncementPopup(userID, popup.ID)
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		if claimed {
+			common.ApiSuccess(c, popup)
+			return
+		}
+	}
+	common.ApiSuccess(c, nil)
 }

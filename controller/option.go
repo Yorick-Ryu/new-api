@@ -411,7 +411,7 @@ func UpdateOption(c *gin.Context) {
 			return
 		}
 	case "console_setting.announcements":
-		err = console_setting.ValidateConsoleSettings(option.Value.(string), "Announcements")
+		err = console_setting.ValidateAnnouncements(option.Value.(string), model.ValidateAnnouncementRecipients)
 		if err != nil {
 			common.ApiError(c, err)
 			return

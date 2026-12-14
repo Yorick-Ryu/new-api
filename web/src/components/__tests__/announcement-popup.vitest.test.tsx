@@ -218,3 +218,217 @@ it('waits for the server instead of displaying a removed popup from cached statu
   )
   expect(screen.queryByRole('dialog')).toBeNull()
 })
+
+it('queues an invitation behind public announcements without storing it in browser storage', async () => {
+  const post = vi
+    .spyOn(api, 'post')
+    .mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: {
+          ...announcement,
+          popupTitle: '🎓 Group benefits',
+          content: 'Exclusive invitation',
+          applicationContent:
+            'Contact us\n![Custom QR](https://example.org/qr.png)',
+        },
+      },
+    })
+    .mockResolvedValue({ data: { success: true, data: null } })
+  const user = userEvent.setup()
+  const view = mount()
+  act(() =>
+    view.client.setQueryData(['status'], {
+      announcements_enabled: true,
+      has_targeted_popups: true,
+      announcements: [announcement],
+    })
+  )
+  expect(post).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'I understand' }))
+  expect(
+    await screen.findByRole('dialog', { name: '🎓 Group benefits' })
+  ).toBeDefined()
+  expect(screen.getByText('Exclusive invitation')).toBeDefined()
+  expect(post).toHaveBeenCalledWith('/api/user/self/announcement-popup')
+  expect(screen.queryByRole('img')).toBeNull()
+  await user.click(
+    screen.getByRole('button', { name: 'Apply for my research group' })
+  )
+  expect(
+    (await screen.findByRole('img', { name: 'Custom QR' })).getAttribute('src')
+  ).toBe('https://example.org/qr.png')
+  expect(screen.getByText('Contact us')).toBeDefined()
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(localStorage.getItem('announcement-popup-read:1')).not.toContain(
+    'Exclusive invitation'
+  )
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(2))
+})
+
+it('dismisses a targeted invitation and uses the server response for a different account', async () => {
+  const post = vi
+    .spyOn(api, 'post')
+    .mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: {
+          ...announcement,
+          content: 'First user only',
+          applicationContent:
+            'Contact us\n![Custom QR](https://example.org/qr.png)',
+        },
+      },
+    })
+    .mockResolvedValue({ data: { success: true, data: null } })
+  const view = mount([])
+  act(() =>
+    view.client.setQueryData(['status'], {
+      announcements_enabled: true,
+      has_targeted_popups: true,
+      announcements: [],
+    })
+  )
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Not now' }))
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(2))
+  act(() =>
+    useAuthStore.getState().auth.setUser({ id: 2, username: 'second', role: 1 })
+  )
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(3))
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('ignores a late response for an account that has signed out', async () => {
+  type Response = { data: { success: boolean; data: AnnouncementItem } }
+  let deliver!: (response: Response) => void
+  const delayed = new Promise<Response>((resolve) => {
+    deliver = resolve
+  })
+  const post = vi
+    .spyOn(api, 'post')
+    .mockReturnValueOnce(delayed)
+    .mockResolvedValue({ data: { success: true, data: null } })
+  const view = mount([])
+  act(() =>
+    view.client.setQueryData(['status'], {
+      announcements_enabled: true,
+      has_targeted_popups: true,
+      announcements: [],
+    })
+  )
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+  act(() =>
+    useAuthStore.getState().auth.setUser({ id: 2, username: 'second', role: 1 })
+  )
+  await act(async () =>
+    deliver({
+      data: {
+        success: true,
+        data: { ...announcement, content: 'First user only' },
+      },
+    })
+  )
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(2))
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('treats a standalone image URL as the QR code only after applying', async () => {
+  const url = 'https://example.org/group-qr.png?size=320&lang=zh'
+  vi.spyOn(api, 'post').mockResolvedValueOnce({
+    data: { success: true, data: { ...announcement, applicationContent: url } },
+  })
+  const view = mount([])
+  act(() =>
+    view.client.setQueryData(['status'], {
+      announcements_enabled: true,
+      has_targeted_popups: true,
+    })
+  )
+  const user = userEvent.setup()
+  const apply = await screen.findByRole('button', {
+    name: 'Apply for my research group',
+  })
+  expect(screen.queryByRole('img')).toBeNull()
+  await user.click(apply)
+  const image = await screen.findByRole('img', { name: 'QR code' })
+  expect(image.getAttribute('src')).toBe(url)
+})
+
+it('keeps a targeted notice without application content as a single step', async () => {
+  vi.spyOn(api, 'post')
+    .mockResolvedValueOnce({ data: { success: true, data: announcement } })
+    .mockResolvedValue({ data: { success: true, data: null } })
+  const view = mount([])
+  act(() =>
+    view.client.setQueryData(['status'], {
+      announcements_enabled: true,
+      has_targeted_popups: true,
+    })
+  )
+  const user = userEvent.setup()
+  const close = await screen.findByRole('button', { name: 'I understand' })
+  expect(
+    screen.queryByRole('button', { name: 'Apply for my research group' })
+  ).toBeNull()
+  await user.click(close)
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+})
+
+it('shows a custom public title and keeps the default for whitespace', async () => {
+  const view = mount([{ ...announcement, popupTitle: '   ' }])
+  expect(
+    screen.getByRole('dialog', { name: 'Important announcement' })
+  ).toBeDefined()
+  act(() =>
+    view.client.setQueryData(['status'], {
+      announcements_enabled: true,
+      announcements: [{ ...announcement, popupTitle: '  New plans  ' }],
+    })
+  )
+  expect(await screen.findByRole('dialog', { name: 'New plans' })).toBeDefined()
+})
+
+it('shows generic details only after the primary action and dismisses on confirmation', async () => {
+  const user = userEvent.setup()
+  mount([
+    {
+      ...announcement,
+      popupAction: 'details',
+      detailsContent: '**More information**',
+    },
+  ])
+  expect(screen.queryByText('More information')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'View details' }))
+  expect(await screen.findByRole('dialog', { name: 'Details' })).toBeDefined()
+  expect(screen.getByText('More information').tagName).toBe('STRONG')
+  await user.click(screen.getByRole('button', { name: 'I understand' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+})
+
+it('opens links in an isolated new tab and lets the user dismiss without navigating', async () => {
+  const user = userEvent.setup()
+  mount([
+    {
+      ...announcement,
+      popupAction: 'link',
+      linkUrl: 'https://example.org/news',
+      primaryLabel: 'News',
+      cancelLabel: 'Skip',
+    },
+  ])
+  const link = screen.getByRole('link', { name: 'News' })
+  expect(link.getAttribute('href')).toBe('https://example.org/news')
+  expect(link.getAttribute('target')).toBe('_blank')
+  expect(link.getAttribute('rel')).toContain('noopener')
+  await user.click(screen.getByRole('button', { name: 'Skip' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+})
+
+it('never renders an invalid link as a navigation action', () => {
+  mount([
+    { ...announcement, popupAction: 'link', linkUrl: 'javascript:alert(1)' },
+  ])
+  expect(screen.queryByRole('link')).toBeNull()
+})

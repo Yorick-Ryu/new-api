@@ -2,9 +2,11 @@ package console_setting
 
 import (
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
 
@@ -95,7 +97,7 @@ func ValidateConsoleSettings(settingsStr string, settingType string) error {
 	case "ApiInfo":
 		return validateApiInfo(settingsStr)
 	case "Announcements":
-		return validateAnnouncements(settingsStr)
+		return ValidateAnnouncements(settingsStr, nil)
 	case "FAQ":
 		return validateFAQ(settingsStr)
 	case "UptimeKumaGroups":
@@ -165,7 +167,10 @@ func GetApiInfo() []map[string]any {
 	return getJSONList(GetConsoleSetting().ApiInfo)
 }
 
-func validateAnnouncements(announcementsStr string) error {
+func ValidateAnnouncements(announcementsStr string, checkRecipients func([]int) error) error {
+	if announcementsStr == "" {
+		return nil
+	}
 	list, err := parseJSONArray(announcementsStr, "Invalid announcements format: {{error}}")
 	if err != nil {
 		return err
@@ -176,9 +181,22 @@ func validateAnnouncements(announcementsStr string) error {
 	validTypes := map[string]bool{
 		"default": true, "ongoing": true, "success": true, "warning": true, "error": true,
 	}
+	privateIDs := make(map[int64]bool)
+	var recipients []int
 	for i, ann := range list {
+		if !publicAnnouncement(ann) {
+			id, ids, valid := popupAudience(ann)
+			if !valid || privateIDs[id] {
+				return common.NewMessage("Announcement #{{index}} has an invalid audience", map[string]any{"index": i + 1})
+			}
+			privateIDs[id] = true
+			recipients = append(recipients, ids...)
+		}
+		if _, err := parsePopupOptions(ann); err != nil {
+			return err
+		}
 		content, ok := ann["content"].(string)
-		if !ok || content == "" {
+		if !ok || strings.TrimSpace(content) == "" {
 			return common.NewMessage("Announcement #{{index}} is missing the content field", map[string]any{"index": i + 1})
 		}
 		publishDateAny, exists := ann["publishDate"]
@@ -207,6 +225,10 @@ func validateAnnouncements(announcementsStr string) error {
 				return common.NewMessage("Announcement #{{index}} note cannot exceed 200 characters", map[string]any{"index": i + 1})
 			}
 		}
+	}
+	if checkRecipients != nil && len(recipients) > 0 {
+		slices.Sort(recipients)
+		return checkRecipients(slices.Compact(recipients))
 	}
 	return nil
 }
@@ -249,12 +271,168 @@ func getPublishTime(item map[string]any) time.Time {
 	return time.Time{}
 }
 
-func GetAnnouncements() []map[string]any {
+// Legacy announcements have no audience. Never publish a malformed private
+// item or its recipient IDs through the shared, browser-cached status response.
+func publicAnnouncement(item map[string]any) bool {
+	_, recipients := item["targetUserIds"]
+	audience, specified := item["audience"]
+	return !recipients && (!specified || audience == "all") && item["applicationContent"] == nil
+}
+
+func announcementID(value any) (int64, bool) {
+	n, ok := value.(float64)
+	return int64(n), ok && n > 0 && n <= 1<<53-1 && n == float64(int64(n))
+}
+
+func popupAudience(item map[string]any) (int64, []int, bool) {
+	id, valid := announcementID(item["id"])
+	raw, ok := item["targetUserIds"].([]any)
+	if !valid || item["audience"] != "selected" || item["popup"] != true || !ok || len(raw) == 0 {
+		return 0, nil, false
+	}
+	if invite, exists := item["applicationContent"]; exists {
+		if text, ok := invite.(string); !ok || utf8.RuneCountInString(text) > 500 {
+			return 0, nil, false
+		}
+	}
+	ids := make([]int, 0, len(raw))
+	for _, value := range raw {
+		recipient, ok := announcementID(value)
+		if !ok || int64(int(recipient)) != recipient {
+			return 0, nil, false
+		}
+		ids = append(ids, int(recipient))
+	}
+	return id, ids, true
+}
+
+func sortedAnnouncements() []map[string]any {
 	list := getJSONList(GetConsoleSetting().Announcements)
 	sort.SliceStable(list, func(i, j int) bool {
 		return getPublishTime(list[i]).After(getPublishTime(list[j]))
 	})
 	return list
+}
+
+func GetAnnouncements() ([]map[string]any, bool) {
+	list := sortedAnnouncements()
+	total := len(list)
+	list = slices.DeleteFunc(list, func(item map[string]any) bool { return !publicAnnouncement(item) })
+	return list, len(list) != total
+}
+
+// PopupOptions is the allowlist of presentation fields shared by both audiences.
+type PopupOptions struct {
+	PopupTitle     string `json:"popupTitle,omitempty"`
+	PopupAction    string `json:"popupAction,omitempty"`
+	PrimaryLabel   string `json:"primaryLabel,omitempty"`
+	CancelLabel    string `json:"cancelLabel,omitempty"`
+	LinkURL        string `json:"linkUrl,omitempty"`
+	DetailsTitle   string `json:"detailsTitle,omitempty"`
+	DetailsContent string `json:"detailsContent,omitempty"`
+	ConfirmLabel   string `json:"confirmLabel,omitempty"`
+}
+
+func parsePopupOptions(item map[string]any) (PopupOptions, error) {
+	var options PopupOptions
+	for key, field := range map[string]*string{
+		"popupTitle": &options.PopupTitle, "popupAction": &options.PopupAction,
+		"primaryLabel": &options.PrimaryLabel, "cancelLabel": &options.CancelLabel,
+		"linkUrl": &options.LinkURL, "detailsTitle": &options.DetailsTitle,
+		"detailsContent": &options.DetailsContent, "confirmLabel": &options.ConfirmLabel,
+	} {
+		if raw, exists := item[key]; exists {
+			text, ok := raw.(string)
+			if !ok {
+				return PopupOptions{}, common.NewMessage("Invalid popup settings")
+			}
+			*field = strings.TrimSpace(text)
+		}
+	}
+	for _, title := range []string{options.PopupTitle, options.DetailsTitle} {
+		if utf8.RuneCountInString(title) > 80 {
+			return PopupOptions{}, common.NewMessage("Popup titles must be at most 80 characters.")
+		}
+	}
+	for _, label := range []string{options.PrimaryLabel, options.CancelLabel, options.ConfirmLabel} {
+		if utf8.RuneCountInString(label) > 40 {
+			return PopupOptions{}, common.NewMessage("Button labels must be at most 40 characters.")
+		}
+	}
+	if options.PopupAction != "link" && options.LinkURL != "" ||
+		options.PopupAction != "details" && (options.DetailsTitle != "" || options.DetailsContent != "" || options.ConfirmLabel != "") ||
+		options.PopupAction != "" && item["applicationContent"] != nil {
+		return PopupOptions{}, common.NewMessage("Invalid popup settings")
+	}
+	switch options.PopupAction {
+	case "", "close":
+	case "details":
+		if options.DetailsContent == "" || utf8.RuneCountInString(options.DetailsContent) > 500 {
+			return PopupOptions{}, common.NewMessage("Enter 1 to 500 characters for the second popup.")
+		}
+	case "link":
+		if !validPopupLink(options.LinkURL) {
+			return PopupOptions{}, common.NewMessage("Enter an HTTP(S) URL or a site path starting with /.")
+		}
+	default:
+		return PopupOptions{}, common.NewMessage("Invalid popup settings")
+	}
+	return options, nil
+}
+
+func validPopupLink(link string) bool {
+	if strings.Contains(link, `\`) || strings.IndexFunc(link, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
+		return false
+	}
+	u, err := url.Parse(link)
+	if err != nil || u.User != nil {
+		return false
+	}
+	if strings.HasPrefix(link, "/") {
+		return !strings.HasPrefix(link, "//")
+	}
+	return (u.Scheme == "https" || u.Scheme == "http") && u.Hostname() != ""
+}
+
+// TargetedPopup deliberately has no audience or recipient list.
+type TargetedPopup struct {
+	PopupOptions
+	ID                 int64  `json:"id"`
+	Content            string `json:"content"`
+	PublishDate        string `json:"publishDate"`
+	Extra              string `json:"extra,omitempty"`
+	ApplicationContent string `json:"applicationContent,omitempty"`
+}
+
+func TargetedPopups(userID int, now time.Time) []TargetedPopup {
+	common.OptionMapRWMutex.RLock()
+	defer common.OptionMapRWMutex.RUnlock()
+	if userID <= 0 || !GetConsoleSetting().AnnouncementsEnabled {
+		return nil
+	}
+	var popups []TargetedPopup
+	for _, item := range sortedAnnouncements() {
+		id, recipients, valid := popupAudience(item)
+		if !valid || !slices.Contains(recipients, userID) {
+			continue
+		}
+		published := getPublishTime(item)
+		content, _ := item["content"].(string)
+		if published.IsZero() || published.After(now) || strings.TrimSpace(content) == "" {
+			continue
+		}
+		options, err := parsePopupOptions(item)
+		if err != nil {
+			continue
+		}
+		extra, _ := item["extra"].(string)
+		application, _ := item["applicationContent"].(string)
+		popups = append(popups, TargetedPopup{
+			ID: id, Content: content, PublishDate: published.Format(time.RFC3339),
+			PopupOptions: options, Extra: extra, ApplicationContent: application,
+		})
+	}
+	return popups
 }
 
 func GetFAQ() []map[string]any {

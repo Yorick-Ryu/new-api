@@ -51,6 +51,8 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import {
   Select,
   SelectContent,
@@ -60,9 +62,11 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import type { AnnouncementItem } from '@/features/dashboard/types'
 import { toIntlLocale } from '@/i18n/languages'
+import { popupFields } from '@/lib/announcement-popup'
 import dayjs from '@/lib/dayjs'
-import { formatTimestampRelative } from '@/lib/format'
+import { formatNumber, formatTimestampRelative } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import { SettingsSwitchField } from '../components/settings-form-layout'
@@ -70,16 +74,17 @@ import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
 import {
   announcementSchema,
+  parseAnnouncementRecipients,
   type AnnouncementFormValues,
 } from '../lib/announcement-validation'
+import { AnnouncementPopupFields } from './announcement-popup-fields'
 
-type Announcement = {
+type Announcement = AnnouncementItem & {
   id: number
-  content: string
   publishDate: string
-  type: 'default' | 'ongoing' | 'success' | 'warning' | 'error'
-  extra?: string
-  popup?: boolean
+  type: NonNullable<AnnouncementItem['type']>
+  audience?: 'selected' | 'all'
+  targetUserIds?: number[]
 }
 
 type AnnouncementsSectionProps = {
@@ -144,13 +149,20 @@ export function AnnouncementsSection({
   const form = useForm<AnnouncementFormValues>({
     resolver: zodResolver(announcementSchema),
     defaultValues: {
+      ...popupFields({}, t),
       content: '',
       publishDate: new Date().toISOString(),
       type: 'default',
       extra: '',
       popup: false,
+      audience: 'all',
+      recipients: '',
     },
   })
+
+  const targeted = form.watch('audience') === 'selected'
+  const popupEnabled = form.watch('popup') || targeted
+  const recipients = parseAnnouncementRecipients(form.watch('recipients'))
 
   useEffect(() => {
     try {
@@ -188,11 +200,14 @@ export function AnnouncementsSection({
   const handleAdd = () => {
     setEditingAnnouncement(null)
     form.reset({
+      ...popupFields({}, t),
       content: '',
       publishDate: new Date().toISOString(),
       type: 'default',
       extra: '',
       popup: false,
+      audience: 'all',
+      recipients: '',
     })
     setShowDialog(true)
   }
@@ -200,11 +215,14 @@ export function AnnouncementsSection({
   const handleEdit = (announcement: Announcement) => {
     setEditingAnnouncement(announcement)
     form.reset({
+      ...popupFields(announcement, t),
       content: announcement.content,
       publishDate: announcement.publishDate,
       type: announcement.type,
       extra: announcement.extra || '',
       popup: announcement.popup === true,
+      audience: announcement.audience ?? 'all',
+      recipients: announcement.targetUserIds?.join(', ') ?? '',
     })
     setShowDialog(true)
   }
@@ -248,16 +266,54 @@ export function AnnouncementsSection({
   }
 
   const handleSubmitForm = (values: AnnouncementFormValues) => {
+    const {
+      audience,
+      recipients,
+      popupTitle,
+      content,
+      type,
+      extra,
+      publishDate,
+      popupAction,
+    } = values
+    const announcement: Announcement = {
+      id:
+        editingAnnouncement?.id ??
+        Math.max(Date.now(), ...announcements.map((item) => item.id + 1)),
+      content,
+      type,
+      extra,
+      publishDate,
+      popup: values.popup || audience === 'selected',
+    }
+    if (popupTitle) announcement.popupTitle = popupTitle
+    if (audience === 'selected') {
+      const ids = parseAnnouncementRecipients(recipients)
+      if (!ids) return
+      announcement.audience = audience
+      announcement.targetUserIds = ids
+    }
+    if (announcement.popup) {
+      announcement.popupAction = popupAction
+      if (values.primaryLabel) announcement.primaryLabel = values.primaryLabel
+      if (values.cancelLabel) announcement.cancelLabel = values.cancelLabel
+      if (popupAction === 'details') {
+        announcement.detailsContent = values.detailsContent
+        if (values.detailsTitle) announcement.detailsTitle = values.detailsTitle
+        if (values.confirmLabel) announcement.confirmLabel = values.confirmLabel
+      } else if (popupAction === 'link') {
+        announcement.linkUrl = values.linkUrl
+      }
+    }
     if (editingAnnouncement) {
       setAnnouncements((prev) =>
         prev.map((item) =>
-          item.id === editingAnnouncement.id ? { ...item, ...values } : item
+          item.id === editingAnnouncement.id ? announcement : item
         )
       )
       toast.success(t('Announcement updated. Click "Save Settings" to apply.'))
     } else {
-      const newId = Math.max(...announcements.map((item) => item.id), 0) + 1
-      setAnnouncements((prev) => [...prev, { id: newId, ...values }])
+      setAnnouncements((prev) => [...prev, announcement])
       toast.success(t('Announcement added. Click "Save Settings" to apply.'))
     }
     setHasChanges(true)
@@ -364,7 +420,16 @@ export function AnnouncementsSection({
               id: 'content',
               header: t('Content'),
               cellClassName: 'max-w-xs truncate',
-              cell: (announcement) => announcement.content,
+              cell: (announcement) => (
+                <>
+                  {announcement.popupTitle && (
+                    <div className='truncate font-medium'>
+                      {announcement.popupTitle}
+                    </div>
+                  )}
+                  <div className='truncate'>{announcement.content}</div>
+                </>
+              ),
             },
             {
               id: 'publish-date',
@@ -408,6 +473,25 @@ export function AnnouncementsSection({
               header: t('Extra'),
               cellClassName: 'text-muted-foreground max-w-xs truncate',
               cell: (announcement) => announcement.extra || '-',
+            },
+            {
+              id: 'audience',
+              header: t('Audience'),
+              cell: (announcement) =>
+                announcement.audience === 'selected' ? (
+                  <StatusBadge
+                    variant='info'
+                    copyable={false}
+                    label={t('Selected users ({{total}})', {
+                      total: formatNumber(
+                        announcement.targetUserIds?.length,
+                        locale
+                      ),
+                    })}
+                  />
+                ) : (
+                  t('All users')
+                ),
             },
             {
               id: 'popup',
@@ -466,6 +550,28 @@ export function AnnouncementsSection({
           >
             <FormField
               control={form.control}
+              name='popupTitle'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Popup title (optional)')}</FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      placeholder={t('Important announcement')}
+                    />
+                  </FormControl>
+                  <FormDescription className='flex justify-between gap-2'>
+                    <span>{t('Leave blank to use the default title.')}</span>
+                    <span className='tabular-nums'>
+                      {[...field.value.trim()].length} / 80
+                    </span>
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
               name='content'
               render={({ field }) => (
                 <FormItem>
@@ -493,6 +599,76 @@ export function AnnouncementsSection({
             />
             <FormField
               control={form.control}
+              name='audience'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Audience')}</FormLabel>
+                  <FormControl>
+                    <RadioGroup
+                      className='flex flex-wrap gap-5'
+                      value={field.value}
+                      onValueChange={(value) => {
+                        field.onChange(value)
+                        if (value === 'all') {
+                          // Avoid carrying a private follow-up into a public popup.
+                          form.setValue('popupAction', 'close')
+                          form.setValue('detailsTitle', '')
+                          form.setValue('detailsContent', '')
+                          form.setValue('confirmLabel', '')
+                          form.setValue('primaryLabel', '')
+                          form.setValue('cancelLabel', '')
+                          form.setValue('linkUrl', '')
+                          form.setValue('popup', false)
+                        }
+                      }}
+                    >
+                      <Label htmlFor='announcement-all'>
+                        <RadioGroupItem id='announcement-all' value='all' />
+                        {t('All users')}
+                      </Label>
+                      <Label htmlFor='announcement-selected'>
+                        <RadioGroupItem
+                          id='announcement-selected'
+                          value='selected'
+                        />
+                        {t('Specific users')}
+                      </Label>
+                    </RadioGroup>
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+            {targeted && (
+              <FormField
+                control={form.control}
+                name='recipients'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('User IDs')}</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        {...field}
+                        rows={2}
+                        placeholder={t(
+                          'Separate user IDs with commas, spaces or new lines.'
+                        )}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      {t(
+                        'Selected users ({{total}}), shown once per account across devices.',
+                        {
+                          total: formatNumber(recipients?.length ?? 0, locale),
+                        }
+                      )}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+            <FormField
+              control={form.control}
               name='popup'
               render={({ field }) => (
                 <FormItem>
@@ -500,7 +676,8 @@ export function AnnouncementsSection({
                     <div className='flex items-center gap-2'>
                       <FormControl>
                         <Checkbox
-                          checked={field.value}
+                          checked={targeted || field.value}
+                          disabled={targeted}
                           onCheckedChange={field.onChange}
                         />
                       </FormControl>
@@ -510,7 +687,35 @@ export function AnnouncementsSection({
                       type='button'
                       variant='outline'
                       size='sm'
-                      onClick={() => setPreviewAnnouncement(form.getValues())}
+                      onClick={async () => {
+                        if (
+                          await form.trigger(
+                            [
+                              'popupTitle',
+                              'primaryLabel',
+                              'cancelLabel',
+                              'detailsTitle',
+                              'detailsContent',
+                              'confirmLabel',
+                              'linkUrl',
+                            ],
+                            { shouldFocus: true }
+                          )
+                        ) {
+                          const draft = form.getValues()
+                          setPreviewAnnouncement(
+                            popupEnabled
+                              ? draft
+                              : {
+                                  ...draft,
+                                  ...popupFields(
+                                    { popupTitle: draft.popupTitle },
+                                    t
+                                  ),
+                                }
+                          )
+                        }
+                      }}
                     >
                       {t('Preview popup')}
                     </Button>
@@ -519,6 +724,7 @@ export function AnnouncementsSection({
                 </FormItem>
               )}
             />
+            {popupEnabled && <AnnouncementPopupFields />}
             <FormField
               control={form.control}
               name='publishDate'

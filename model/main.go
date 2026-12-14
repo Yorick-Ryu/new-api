@@ -352,6 +352,7 @@ func migrateDB() error {
 		&ExternalIdentityClaim{},
 		&PasskeyCredential{},
 		&Option{},
+		&AnnouncementDelivery{},
 		&AutoBanEvent{},
 		&LoginEncryptionKey{},
 		&Redemption{},

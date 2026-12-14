@@ -258,12 +258,22 @@ export interface ProcessedUserChartData {
 // ============================================================================
 
 export interface AnnouncementItem {
+  popupTitle?: string
+  popupAction?: 'close' | 'details' | 'link'
+  primaryLabel?: string
+  cancelLabel?: string
+  linkUrl?: string
+  detailsTitle?: string
+  detailsContent?: string
+  confirmLabel?: string
   id?: number
   content: string
   publishDate?: string
   type?: 'default' | 'ongoing' | 'success' | 'warning' | 'error'
   extra?: string
   popup?: boolean
+  /** Legacy two-step notices created before actions were configurable. */
+  applicationContent?: string
 }
 
 // ============================================================================
