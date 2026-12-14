@@ -56,6 +56,29 @@ export function getAPIAddress(
   return fallback.replace(/\/+$/, '')
 }
 
+// Other brands can be valid business origins without being the main site.
+export function isMainSite(
+  status: AddressStatus | null | undefined,
+  origin = currentOrigin()
+): boolean {
+  const site = status?.site_address
+  if (status?.site_address_configured !== true || typeof site !== 'string') {
+    return false
+  }
+  if (!site.trim() || !isAddressOrigin(site)) return false
+  const main = new URL(site)
+  if (origin === main.origin) return true
+
+  main.hostname = main.hostname.startsWith('www.')
+    ? main.hostname.slice(4)
+    : `www.${main.hostname}`
+  return (
+    origin === main.origin &&
+    Array.isArray(status.site_allowed_origins) &&
+    status.site_allowed_origins.includes(origin)
+  )
+}
+
 export function getBusinessOrigin(
   status: AddressStatus | null = readAddressStatus(),
   origin = currentOrigin()

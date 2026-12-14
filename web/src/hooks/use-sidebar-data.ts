@@ -49,6 +49,7 @@ import { useTranslation } from 'react-i18next'
 
 import type { SidebarBadges, SidebarData } from '@/components/layout/types'
 import { useCampusStatus } from '@/features/campus-partner/api'
+import { useIsMainSite } from '@/hooks/use-status'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -61,6 +62,7 @@ import { useAuthStore } from '@/stores/auth-store'
 export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
   const { t } = useTranslation()
   const role = useAuthStore((state) => state.auth.user?.role)
+  const mainSite = useIsMainSite()
   const campus = useCampusStatus()
   const campusSiteAllowed = campus.data?.site_allowed === true
 
@@ -91,11 +93,15 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
                 },
               ]
             : []),
-          {
-            title: t('Academic Skills Hub'),
-            url: '/skills',
-            icon: BookOpen,
-          },
+          ...(mainSite
+            ? [
+                {
+                  title: t('Academic Skills Hub'),
+                  url: '/skills',
+                  icon: BookOpen,
+                },
+              ]
+            : []),
           {
             title: t('Chat'),
             icon: MessageSquare,

@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useQuery } from '@tanstack/react-query'
 
 import type { SystemStatus } from '@/features/auth/types'
+import { isMainSite } from '@/lib/site-address'
 import { readCachedStatus, statusQueryOptions } from '@/lib/status-query'
 
 /** Seed value from the persisted snapshot, so the first render is not empty. */
@@ -45,4 +46,9 @@ export function useStatus() {
     error,
     isPlaceholderData,
   }
+}
+
+export function useIsMainSite() {
+  const { data, isSuccess } = useQuery(statusQueryOptions)
+  return isSuccess && isMainSite(data)
 }

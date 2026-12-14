@@ -25,6 +25,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { listSystemTasks } from '@/features/system-settings/api'
+import { useIsMainSite } from '@/hooks/use-status'
 import { handleServerError } from '@/lib/handle-server-error'
 import { createServerError } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
@@ -37,6 +38,7 @@ const ACTIVE_POLL_INTERVAL_MS = 8000
 
 export function SystemTasksPanel() {
   const { t } = useTranslation()
+  const mainSite = useIsMainSite()
   const tasksQuery = useQuery({
     queryKey: ['system-info', 'system-tasks', 'active'],
     queryFn: async () => {
@@ -123,25 +125,27 @@ export function SystemTasksPanel() {
         </div>
       </div>
 
-      <div className='flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-5'>
-        <div>
-          <h4 className='text-sm font-medium'>
-            {t('Academic Skills Hub sync')}
-          </h4>
-          <p className='text-muted-foreground mt-0.5 text-xs'>
-            {t('Daily at 02:00 (UTC+8)')}
-          </p>
+      {mainSite && (
+        <div className='flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-5'>
+          <div>
+            <h4 className='text-sm font-medium'>
+              {t('Academic Skills Hub sync')}
+            </h4>
+            <p className='text-muted-foreground mt-0.5 text-xs'>
+              {t('Daily at 02:00 (UTC+8)')}
+            </p>
+          </div>
+          <Button
+            type='button'
+            size='sm'
+            variant='outline'
+            disabled={syncing || loading}
+            onClick={() => sync.mutate()}
+          >
+            {syncing ? t('Syncing...') : t('Sync Now')}
+          </Button>
         </div>
-        <Button
-          type='button'
-          size='sm'
-          variant='outline'
-          disabled={syncing || loading}
-          onClick={() => sync.mutate()}
-        >
-          {syncing ? t('Syncing...') : t('Sync Now')}
-        </Button>
-      </div>
+      )}
       <div aria-busy={tasksQuery.isFetching}>
         {loading && (
           <div className='space-y-2 p-4 sm:p-5'>

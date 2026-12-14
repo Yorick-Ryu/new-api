@@ -57,6 +57,10 @@ function renderNavigation() {
     defaultOptions: { queries: { retry: false } },
   })
   clients.push(client)
+  client.setQueryData(['status'], {
+    site_address: window.location.origin,
+    site_address_configured: true,
+  })
   useAuthStore
     .getState()
     .auth.setUser({ id: 1, username: 'admin', role: ROLE.ADMIN })

@@ -16,10 +16,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, notFound } from '@tanstack/react-router'
 
 import { AcademicSkills } from '@/features/academic-skills'
+import { isMainSite } from '@/lib/site-address'
+import { statusQueryOptions } from '@/lib/status-query'
 
 export const Route = createFileRoute('/skills/')({
+  beforeLoad: async ({ context }) => {
+    const status = await context.queryClient.fetchQuery(statusQueryOptions)
+    if (!isMainSite(status)) throw notFound()
+  },
   component: AcademicSkills,
 })

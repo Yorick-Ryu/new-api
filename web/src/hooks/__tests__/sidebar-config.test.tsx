@@ -71,7 +71,23 @@ afterEach(() => {
   useAuthStore.getState().auth.reset()
 })
 
-function sidebarFor(admin?: object, user?: object, canConfigure = true) {
+const mainSiteStatus = {
+  site_address: window.location.origin,
+  site_address_configured: true,
+}
+
+const secondarySiteStatus = {
+  site_address: 'https://main.example.com',
+  site_address_configured: true,
+  site_allowed_origins: [window.location.origin],
+}
+
+function sidebarFor(
+  admin?: object,
+  user?: object,
+  canConfigure = true,
+  site = mainSiteStatus
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -81,6 +97,7 @@ function sidebarFor(admin?: object, user?: object, canConfigure = true) {
     enabled: false,
   })
   client.setQueryData(['status'], {
+    ...site,
     SidebarModulesAdmin: admin ? JSON.stringify(admin) : '',
   })
   useAuthStore.getState().auth.setUser({
@@ -338,12 +355,86 @@ describe('model pricing badge', () => {
 })
 
 describe('Academic Skills Hub navigation', () => {
+  it('hides the hub on an allowed secondary site even when both sidebar settings enable it', () => {
+    const config = { chat: { enabled: true, academic_skills: true } }
+    const { result } = sidebarFor(config, config, true, secondarySiteStatus)
+    const items =
+      result.current.find((group) => group.id === 'chat')?.items ?? []
+    expect(items.some((item) => item.url === '/skills')).toBe(false)
+    expect(items.some((item) => item.url === '/playground')).toBe(true)
+  })
+
+  it('hides both settings on secondary sites and keeps the saved preference on reset', async () => {
+    const client = new QueryClient()
+    client.setQueryData(['status'], secondarySiteStatus)
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        success: true,
+        data: {
+          sidebar_modules:
+            '{"chat":{"playground":false,"academic_skills":false}}',
+        },
+      },
+    })
+    const put = vi
+      .spyOn(api, 'put')
+      .mockResolvedValue({ data: { success: true } })
+    const config = parseSidebarModulesAdmin(
+      '{"chat":{"image_studio":false,"academic_skills":false}}'
+    )
+    const actions = document.createElement('div')
+    document.body.appendChild(actions)
+    render(
+      <QueryClientProvider client={client}>
+        <SidebarModulesCard />
+        <SettingsPageProvider actionsContainer={actions}>
+          <SidebarModulesSection
+            config={config}
+            initialSerialized={serializeSidebarModulesAdmin(config)}
+          />
+        </SettingsPageProvider>
+      </QueryClientProvider>
+    )
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole('switch', { name: 'Playground' })[0]
+      ).not.toBeChecked()
+    )
+    expect(
+      screen.queryByRole('switch', { name: 'Academic Skills Hub' })
+    ).not.toBeInTheDocument()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Reset to Default' })
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await waitFor(() => expect(put).toHaveBeenCalled())
+    const body = put.mock.calls[0][1] as { sidebar_modules: string }
+    expect(JSON.parse(body.sidebar_modules).chat).toMatchObject({
+      playground: true,
+      academic_skills: false,
+    })
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Reset to default' })
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Save sidebar modules' })
+    )
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(2))
+    const adminBody = put.mock.calls[1][1] as { value: string }
+    expect(JSON.parse(adminBody.value).chat).toMatchObject({
+      image_studio: true,
+      academic_skills: false,
+    })
+    actions.remove()
+    client.clear()
+  })
+
   it('keeps the hub in the sidebar only and saves its own admin switch', async () => {
     const config = parseSidebarModulesAdmin(
       '{"chat":{"enabled":true,"image_studio":false}}'
     )
     const client = new QueryClient()
-    client.setQueryData(['status'], {})
+    client.setQueryData(['status'], mainSiteStatus)
     function Wrapper(props: { children: ReactNode }) {
       return (
         <QueryClientProvider client={client}>
@@ -413,7 +504,7 @@ describe('Academic Skills Hub navigation', () => {
 
   it('saves a personal sidebar preference without disabling other links', async () => {
     const client = new QueryClient()
-    client.setQueryData(['status'], {})
+    client.setQueryData(['status'], mainSiteStatus)
     const get = vi.spyOn(api, 'get').mockResolvedValue({
       data: {
         success: true,

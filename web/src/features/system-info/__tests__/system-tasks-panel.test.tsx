@@ -42,9 +42,15 @@ const task = {
   locked_by: 'history-runner',
 }
 
-function renderPanel() {
+function renderPanel(mainSite = true) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
+  client.setQueryData(['status'], {
+    site_address: mainSite
+      ? window.location.origin
+      : 'https://main.example.com',
+    site_address_configured: true,
   })
   render(
     <QueryClientProvider client={client}>
@@ -280,6 +286,18 @@ it('refreshes history when the last running task finishes', async () => {
     ).not.toBeInTheDocument()
   )
   expect(screen.getByText('history-runner')).toBeVisible()
+  client.clear()
+})
+
+it('hides the manual skills sync on a secondary site and keeps other tasks available', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: { success: true, data: [], total: 0 },
+  })
+  const client = renderPanel(false)
+  expect(await screen.findByText('No active system tasks.')).toBeVisible()
+  expect(
+    screen.queryByRole('button', { name: 'Sync Now' })
+  ).not.toBeInTheDocument()
   client.clear()
 })
 

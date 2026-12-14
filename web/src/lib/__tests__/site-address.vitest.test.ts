@@ -28,6 +28,7 @@ import {
   getAPIAddress,
   getBusinessOrigin,
   isAddressOrigin,
+  isMainSite,
 } from '../site-address'
 
 const status = {
@@ -55,6 +56,42 @@ it('keeps API setup separate from the business site and accepts legacy status re
     'https://fallback.example'
   )
 })
+it('only treats the configured site and its approved www counterpart as main', () => {
+  expect(isMainSite(status, 'https://example.com')).toBe(true)
+  expect(isMainSite(status, 'https://www.example.com')).toBe(true)
+  expect(
+    isMainSite(
+      { ...status, site_address: 'https://www.example.com/' },
+      'https://example.com'
+    )
+  ).toBe(true)
+  expect(
+    isMainSite(
+      { ...status, site_allowed_origins: [] },
+      'https://www.example.com'
+    )
+  ).toBe(false)
+  for (const origin of [
+    'https://novapi.cn',
+    'https://api.example.com',
+    'https://example.com.evil.test',
+    'https://example.com:8443',
+    'http://example.com',
+  ]) {
+    expect(isMainSite(status, origin)).toBe(false)
+  }
+  expect(isMainSite(null, 'https://example.com')).toBe(false)
+  expect(
+    isMainSite(
+      { ...status, site_address_configured: false },
+      'https://example.com'
+    )
+  ).toBe(false)
+  expect(
+    isMainSite({ ...status, site_address: 'invalid' }, 'https://example.com')
+  ).toBe(false)
+})
+
 it('preserves explicitly allowed business sites and rejects API or lookalike origins', () => {
   for (const origin of status.site_allowed_origins) {
     expect(getBusinessOrigin(status, origin)).toBe(origin)

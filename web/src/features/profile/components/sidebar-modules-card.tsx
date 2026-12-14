@@ -32,7 +32,7 @@ import {
 import { IconBadge } from '@/components/ui/icon-badge'
 import { Switch } from '@/components/ui/switch'
 import { parseSidebarModulesAdmin } from '@/features/system-settings/maintenance/config'
-import { useStatus } from '@/hooks/use-status'
+import { useIsMainSite, useStatus } from '@/hooks/use-status'
 import { api } from '@/lib/api'
 import { handleServerError } from '@/lib/handle-server-error'
 import { useAuthStore } from '@/stores/auth-store'
@@ -54,6 +54,7 @@ type SectionDef = {
 export function SidebarModulesCard() {
   const { t } = useTranslation()
   const { status } = useStatus()
+  const mainSite = useIsMainSite()
   const [loading, setLoading] = useState(false)
   const [config, setConfig] = useState<SidebarModulesConfig>({})
   const currentUser = useAuthStore((s) => s.auth.user)
@@ -172,7 +173,9 @@ export function SidebarModulesCard() {
         if (!adminSection?.enabled) return []
 
         const modules = section.modules.filter(
-          (module) => adminSection[module.key] === true
+          (module) =>
+            adminSection[module.key] === true &&
+            (module.key !== 'academic_skills' || mainSite)
         )
         return modules.length ? [{ ...section, modules }] : []
       })
@@ -245,6 +248,12 @@ export function SidebarModulesCard() {
     for (const sec of visibleSectionDefs) {
       defaults[sec.key] = { enabled: true }
       for (const mod of sec.modules) defaults[sec.key][mod.key] = true
+    }
+    if (!mainSite && config.chat?.academic_skills !== undefined) {
+      defaults.chat = {
+        ...(defaults.chat ?? config.chat),
+        academic_skills: config.chat.academic_skills,
+      }
     }
     setConfig(defaults)
     toast.success(t('Reset to default configuration'))

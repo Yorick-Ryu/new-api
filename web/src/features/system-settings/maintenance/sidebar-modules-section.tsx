@@ -28,6 +28,7 @@ import {
   FormLabel,
 } from '@/components/ui/form'
 import { Switch } from '@/components/ui/switch'
+import { useIsMainSite } from '@/hooks/use-status'
 
 import {
   SettingsControlChildren,
@@ -62,6 +63,7 @@ export function SidebarModulesSection({
   initialSerialized,
 }: SidebarModulesSectionProps) {
   const { t } = useTranslation()
+  const mainSite = useIsMainSite()
   const updateOption = useUpdateOption()
 
   const sectionMeta: Record<string, { title: string; description: string }> = {
@@ -211,7 +213,15 @@ export function SidebarModulesSection({
   }
 
   const resetToDefault = () => {
-    form.reset(SIDEBAR_MODULES_DEFAULT)
+    form.reset({
+      ...SIDEBAR_MODULES_DEFAULT,
+      chat: {
+        ...SIDEBAR_MODULES_DEFAULT.chat,
+        academic_skills: mainSite
+          ? SIDEBAR_MODULES_DEFAULT.chat.academic_skills
+          : config.chat.academic_skills,
+      },
+    })
   }
 
   const sections = Object.entries(config)
@@ -233,7 +243,9 @@ export function SidebarModulesSection({
               description: t('Custom sidebar section'),
             }
             const modules = Object.entries(sectionConfig).filter(
-              ([moduleKey]) => moduleKey !== 'enabled'
+              ([moduleKey]) =>
+                moduleKey !== 'enabled' &&
+                (moduleKey !== 'academic_skills' || mainSite)
             )
 
             return (
