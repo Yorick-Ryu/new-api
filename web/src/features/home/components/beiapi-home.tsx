@@ -593,7 +593,7 @@ export function BeiAPIHome(props: { videoUrl?: string; guideUrl?: string }) {
                   className='btn btn-outline'
                   variant='outline'
                   role='link'
-                  render={<a href='https://pay.ldxp.cn/shop/xiaobeiapi' />}
+                  render={<Link to='/plans' />}
                 >
                   {t('Buy a plan')}
                 </Button>

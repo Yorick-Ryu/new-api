@@ -408,6 +408,9 @@ describe('configured homepage rendering', () => {
     const pricing = await screen.findByRole('region', {
       name: 'Cache hits can significantly reduce your research API costs.',
     })
+    expect(
+      within(pricing).getByRole('link', { name: 'Buy a plan' })
+    ).toHaveAttribute('href', '/plans')
     const recommended = within(pricing).getByText('Recommended')
     expect(recommended.closest('button')).toBeNull()
     expect(
