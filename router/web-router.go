@@ -5,7 +5,9 @@ import (
 	"embed"
 	"net"
 	"net/http"
+	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
@@ -13,6 +15,7 @@ import (
 	"github.com/QuantumNous/new-api/controller"
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/gin-contrib/gzip"
 	"github.com/gin-gonic/gin"
 )
@@ -40,18 +43,50 @@ func useNativeHome(r *http.Request) bool {
 	if r.URL.Path != "/" || (r.Method != http.MethodGet && r.Method != http.MethodHead) || !constant.Setup {
 		return false
 	}
+	common.OptionMapRWMutex.RLock()
+	native := common.OptionMap["HomePageContent"] == "" && strings.TrimSpace(common.SystemName) == ""
+	site, allowed := system_setting.SiteAddress, system_setting.SiteAllowedOrigins
+	common.OptionMapRWMutex.RUnlock()
+	if !native {
+		return false
+	}
+
 	host := r.Host
 	if name, _, err := net.SplitHostPort(host); err == nil {
 		host = name
 	}
 	switch strings.ToLower(host) {
-	case "www.beiapi.top", "beiapi.top", "www.beiapi.cn", "beiapi.cn", "newapi.tofly.app", "localhost", "127.0.0.1", "::1":
-	default:
+	case "localhost", "127.0.0.1", "::1":
+		return true
+	}
+
+	// Match the configured business site, never the API address or an unrelated
+	// brand that happens to share the same backend.
+	origin, err := common.NormalizeOrigin(site)
+	if err != nil {
 		return false
 	}
-	common.OptionMapRWMutex.RLock()
-	defer common.OptionMapRWMutex.RUnlock()
-	return common.OptionMap["HomePageContent"] == "" && strings.TrimSpace(common.SystemName) == ""
+	main, err := url.Parse(origin)
+	if err != nil {
+		return false
+	}
+	requestOrigin, err := common.NormalizeOrigin(main.Scheme + "://" + r.Host)
+	if err != nil {
+		return false
+	}
+	if requestOrigin == origin {
+		return true
+	}
+	// A www/apex alias must also be explicitly allowed, just as in isMainSite.
+	alias, ok := strings.CutPrefix(main.Host, "www.")
+	if !ok {
+		alias = "www." + main.Host
+	}
+	if requestOrigin != main.Scheme+"://"+alias {
+		return false
+	}
+	origins, err := system_setting.ParseSiteOrigins(allowed)
+	return err == nil && slices.Contains(origins, requestOrigin)
 }
 
 func SetWebRouter(router *gin.Engine, assets WebAssets, pluginDispatcher gin.HandlerFunc) {
