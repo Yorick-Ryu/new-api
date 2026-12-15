@@ -1,106 +1,104 @@
-type Network = {
-  saveData?: boolean
-  effectiveType?: string
-  downlink?: number
-  rtt?: number
-}
+import type { i18n } from 'i18next'
 
-export function canPrefetch(connection?: Network): boolean {
-  return Boolean(
-    connection &&
-    !connection.saveData &&
-    connection.effectiveType === '4g' &&
-    (connection.downlink ?? 0) >= 5 &&
-    (connection.rtt ?? Infinity) <= 150
-  )
-}
-
-export function installHomePrefetch(
-  assets: string[],
+export type HomeAssets = {
+  assets: string[]
   routes: Record<string, string[]>
+  locales: Record<string, string>
+}
+
+// Warm the HTTP cache without running application code. A low-priority fetch
+// also works where the browser ignores speculative link hints on slow networks.
+export function installHomePrefetch(
+  { assets, routes, locales }: HomeAssets,
+  translations: Pick<i18n, 'language' | 'on' | 'off'>,
+  destination: Promise<'/dashboard' | '/sign-in' | undefined>
 ) {
-  const connection = (navigator as Navigator & { connection?: Network })
-    .connection
-  if (!window.requestIdleCallback || !canPrefetch(connection)) return () => {}
-  let timer = 0
-  let idle = 0
-  let link: HTMLAnchorElement | null = null
-  const cancel = () => {
-    clearTimeout(timer)
-    if (idle) window.cancelIdleCallback(idle)
-    link = null
-  }
-  const stop = () => {
-    cancel()
-    document.removeEventListener('pointerover', enter)
-    document.removeEventListener('focusin', enter)
-    document.removeEventListener('pointerout', leave)
-    document.removeEventListener('focusout', leave)
-    document.removeEventListener('visibilitychange', cancel)
-  }
-  const leave = (event: FocusEvent | PointerEvent) => {
-    if (
-      link &&
-      event.target instanceof Node &&
-      link.contains(event.target) &&
-      !(
-        event.relatedTarget instanceof Node &&
-        link.contains(event.relatedTarget)
-      )
-    ) {
-      cancel()
-    }
-  }
-  const enter = (event: FocusEvent | PointerEvent) => {
-    if (
-      !(event.target instanceof Element) ||
-      ('pointerType' in event && event.pointerType !== 'mouse')
-    ) {
-      return
-    }
-    const target = event.target.closest('a')
-    if (
-      !target ||
-      link === target ||
-      target.origin !== location.origin ||
-      target.target ||
-      target.hasAttribute('download') ||
-      !Object.hasOwn(routes, target.pathname)
-    ) {
-      return
-    }
-    cancel()
-    link = target
-    timer = window.setTimeout(() => {
-      idle = window.requestIdleCallback(() => {
-        if (
-          target !== link ||
-          !Object.hasOwn(routes, target.pathname) ||
-          target.origin !== location.origin ||
-          !target.isConnected ||
-          document.visibilityState !== 'visible' ||
-          !canPrefetch(connection)
-        ) {
-          return
-        }
-        // Fetch only immutable assets for the selected route and its application entry. Never visit
-        // a page, execute its scripts or call a business API speculatively.
-        for (const href of new Set([...routes[target.pathname], ...assets])) {
-          const hint = document.createElement('link')
-          hint.rel = 'prefetch'
-          hint.href = href
-          hint.as = href.endsWith('.css') ? 'style' : 'script'
-          hint.fetchPriority = 'low'
-          document.head.append(hint)
-        }
-        stop()
+  const started = new Set<string>()
+  const queue = new Set<string>()
+  let active = 0
+  let disposed = false
+  let accountRoute: string | undefined
+
+  const pump = () => {
+    if (disposed || document.hidden || !navigator.onLine) return
+    for (const href of queue) {
+      if (active >= 4) break
+      queue.delete(href)
+      started.add(href)
+      active++
+      void fetch(href, {
+        cache: 'force-cache',
+        mode: 'same-origin',
+        priority: 'low',
       })
-    }, 250)
+        .then((response) => {
+          if (!response.ok) throw new Error('Asset unavailable')
+          return response.blob()
+        })
+        .catch(() => {
+          // The eventual navigation still owns retries and error handling.
+          started.delete(href)
+        })
+        .finally(() => {
+          active--
+          pump()
+        })
+    }
   }
-  document.addEventListener('pointerover', enter)
-  document.addEventListener('focusin', enter)
-  document.addEventListener('pointerout', leave)
-  document.addEventListener('focusout', leave)
-  document.addEventListener('visibilitychange', cancel)
-  return stop
+
+  function schedule(files: string[], first = false) {
+    if (disposed) return
+    const pending = first ? [...queue] : []
+    if (first) queue.clear()
+    for (const url of [...files, ...pending]) {
+      if (!started.has(url)) queue.add(url)
+    }
+    pump()
+  }
+
+  function intent(event: Event) {
+    const link =
+      event.target instanceof Element ? event.target.closest('a[href]') : null
+    if (
+      !(link instanceof HTMLAnchorElement) ||
+      link.origin !== location.origin ||
+      link.target ||
+      link.hasAttribute('download') ||
+      !Object.hasOwn(routes, link.pathname)
+    ) {
+      return
+    }
+    let path = link.pathname
+    if (path === '/dashboard' || path === '/sign-in') {
+      if (!accountRoute) return
+      path = accountRoute
+    }
+    schedule(routes[path], true)
+  }
+
+  const events = ['pointerover', 'focusin', 'pointerdown', 'click']
+  for (const name of events) document.addEventListener(name, intent, true)
+  document.addEventListener('visibilitychange', pump)
+  window.addEventListener('online', pump)
+
+  const languageChanged = (language: string) => {
+    if (locales[language]) schedule([locales[language]], true)
+  }
+  translations.on('languageChanged', languageChanged)
+  const locale = locales[translations.language]
+  schedule(locale ? [locale, ...assets] : assets)
+  // Reuse the homepage's session check. It never delays the common files.
+  void destination.then((path) => {
+    accountRoute = path
+    if (path) schedule(routes[path] ?? [])
+  })
+
+  return () => {
+    disposed = true
+    translations.off('languageChanged', languageChanged)
+    queue.clear()
+    for (const name of events) document.removeEventListener(name, intent, true)
+    document.removeEventListener('visibilitychange', pump)
+    window.removeEventListener('online', pump)
+  }
 }

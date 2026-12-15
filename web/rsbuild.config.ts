@@ -101,7 +101,7 @@ export default defineConfig(({ envMode }) => {
                 for (const module of compilation.modules) {
                   const id = module.identifier().replaceAll('\\', '/')
                   const match =
-                    /\/src\/routes\/(?:\(auth\)\/|_authenticated\/)?(sign-in|plans|pricing|rankings|about|campus-partner|dashboard|privacy-policy|user-agreement)(?:\/index)?\.tsx\?tsr-split=component/.exec(
+                    /\/src\/routes\/(?:\(auth\)\/)?(sign-in|plans|pricing|rankings|about|_authenticated\/(?:campus-partner|route|dashboard\/\$section)|privacy-policy|user-agreement)(?:\/index)?\.tsx\?tsr-split=component/.exec(
                       id
                     )
                   if (!match) continue
@@ -118,8 +118,22 @@ export default defineConfig(({ envMode }) => {
                       }
                     }
                   }
-                  if (files.size) routes[`/${match[1]}`] = [...files]
+                  if (!files.size) continue
+                  const name = match[1]
+                    .replace('_authenticated/', '')
+                    .split('/')[0]
+                  routes[`/${name}`] = [...files]
                 }
+                // The dashboard needs both its authenticated parent layout
+                // and the section component reached via the index redirect.
+                if (!routes['/route'] || !routes['/dashboard']) {
+                  throw new Error('Dashboard route assets missing')
+                }
+                routes['/dashboard'] = [
+                  ...new Set([...routes['/route'], ...routes['/dashboard']]),
+                ]
+                delete routes['/route']
+
                 writeFileSync(
                   path.join(compiler.outputPath, 'home-routes.json'),
                   JSON.stringify(routes)

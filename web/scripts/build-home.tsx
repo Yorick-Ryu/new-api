@@ -190,25 +190,43 @@ for (const [index, key] of source.entries()) {
 const app = new JSDOM(readFileSync('dist/index.html', 'utf8')).window.document
 const assets = [...app.querySelectorAll('script[src],link[rel=stylesheet]')]
   .map((el) => el.getAttribute('src') || el.getAttribute('href'))
-  .filter((url) => url?.startsWith('/static/'))
+  .filter((url): url is string => !!url?.startsWith('/static/'))
+  .sort((a, b) => statSync(`dist${b}`).size - statSync(`dist${a}`).size)
+// Only warm the selected language. English is already in the application entry.
+const locales: Record<string, string> = {}
+for (const file of readdirSync('dist/static/js/async')) {
+  const match = /^locale-([a-zA-Z]+)\.[\da-f]+\.js$/.exec(file)
+  if (match && Object.hasOwn(languages, match[1])) {
+    locales[match[1]] = `/static/js/async/${file}`
+  }
+}
 const routes: Record<string, string[]> = JSON.parse(
   readFileSync('dist/home-routes.json', 'utf8')
 )
 // Keep large optional libraries (e.g. pricing charts) out of speculative traffic.
 for (const [route, files] of Object.entries(routes)) {
+  const required = route === '/dashboard' || route === '/sign-in'
   routes[route] = files.filter(
-    (file) => !assets.includes(file) && statSync(`dist${file}`).size < 300_000
+    (file) =>
+      !assets.includes(file) &&
+      (required || statSync(`dist${file}`).size < 300_000)
   )
 }
-// The dashboard index redirects to its landing route and has no split component.
-routes['/dashboard'] ??= []
+// Missing route files would silently leave the most common direct clicks cold.
+for (const path of ['/sign-in', '/dashboard']) {
+  if (!routes[path]?.length) {
+    throw new Error(`Missing homepage prefetch assets for ${path}`)
+  }
+}
 const data = document.createElement('script')
 data.id = 'home-data'
 data.type = 'application/json'
-data.textContent = JSON.stringify({ resources, assets, routes }).replaceAll(
-  '<',
-  '\\u003c'
-)
+data.textContent = JSON.stringify({
+  resources,
+  assets,
+  routes,
+  locales,
+}).replaceAll('<', '\\u003c')
 document.body.append(data)
 
 function activate(
