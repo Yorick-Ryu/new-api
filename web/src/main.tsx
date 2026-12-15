@@ -42,7 +42,7 @@ import i18n, { i18nReady } from './i18n/config'
 import { routeTree } from './routeTree.gen'
 
 // Styles
-import './styles/index.css'
+import './styles/app.css'
 
 // Ensure VChart theme is initialized before any chart mounts (prevents white default theme flash)
 // VChart theme is driven by our ThemeProvider (html.light/html.dark) via per-chart `theme` prop.
@@ -93,7 +93,9 @@ if (!rootElement) {
 // Set document.title and favicon from cached status, then refresh from network
 ;(function initSystemBranding() {
   try {
-    if (typeof window === 'undefined' || typeof document === 'undefined') return
+    if (typeof window === 'undefined' || typeof document === 'undefined') {
+      return
+    }
     // Respect configured names from both cached and fresh status; only an
     // empty name falls back to the localized site default.
     applySystemBranding(readCachedStatus())

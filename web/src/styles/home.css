@@ -1,0 +1,55 @@
+@import 'tailwindcss' source(none);
+@import './index.css';
+@import './beiapi-home.css';
+@import './research-hub.css';
+@source '../features/home/components';
+@source '../features/system-update';
+@source '../components/ui/{avatar,badge,button,card,dialog,dropdown-menu,empty,popover,scroll-area,separator,skeleton,spinner,tabs,tooltip,markdown}.tsx';
+@source '../components/layout/components/{public-header,header-logo,public-footer,footer}.tsx';
+@source '../components/floating-support';
+@source '../components/{language-switcher,theme-switch,profile-dropdown,sign-out-dialog,confirm-dialog,notification-popover,notification-button,dialog,html-content,rich-content}.tsx';
+
+#early-header {
+  position: fixed;
+  inset: 0 0 auto;
+  max-width: 80rem;
+  margin-inline: auto;
+  padding-inline: 2rem;
+  height: 4rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 50;
+  font-weight: 600;
+  font-size: var(--text-sm);
+  letter-spacing: -0.025em;
+}
+#early-header a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#early-header .btn {
+  min-block-size: 32px;
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: normal;
+  box-shadow: none;
+}
+@media (max-width: 767px) {
+  #early-header {
+    padding-inline: 1.5rem;
+  }
+}
+@media (max-width: 1023px) {
+  #early-header .btn {
+    display: none;
+  }
+}
+#root .beiapi-home .hero-enter {
+  animation: none;
+}
+[data-home-pending] {
+  cursor: progress;
+}

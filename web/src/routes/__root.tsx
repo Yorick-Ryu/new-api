@@ -20,14 +20,16 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import {
   createRootRouteWithContext,
+  Link,
   Outlet,
   redirect,
   useNavigate,
 } from '@tanstack/react-router'
 import { TanStackRouterDevtools } from '@tanstack/react-router-devtools'
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 
 import { NavigationProgress } from '@/components/navigation-progress'
+import { publicNavigationContext } from '@/components/public-navigation'
 import { Toaster } from '@/components/ui/sonner'
 import { ThemeCustomizationProvider } from '@/context/theme-customization-provider'
 import { saveAffiliateCode } from '@/features/auth/lib/storage'
@@ -48,6 +50,15 @@ import { useAuthStore } from '@/stores/auth-store'
 function RootComponent() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const publicNavigation = useMemo(
+    () => ({
+      Link,
+      go: (href: string, replace?: boolean) => {
+        void navigate({ href, replace })
+      },
+    }),
+    [navigate]
+  )
 
   // Load system configuration (logo, system name, etc.) from backend
   useSystemConfig({ autoLoad: true })
@@ -96,7 +107,9 @@ function RootComponent() {
   return (
     <ThemeCustomizationProvider>
       <NavigationProgress />
-      <Outlet />
+      <publicNavigationContext.Provider value={publicNavigation}>
+        <Outlet />
+      </publicNavigationContext.Provider>
       <Toaster closeButton duration={5000} position='top-center' richColors />
       {import.meta.env.MODE === 'development' && (
         <>

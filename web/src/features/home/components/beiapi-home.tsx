@@ -29,22 +29,18 @@ import {
   UserGroupIcon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { Link } from '@tanstack/react-router'
 import { useRef, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import codexBeiLogo from '@/assets/brand/codexbei.svg'
 import { Dialog } from '@/components/dialog'
 import { FloatingSupport } from '@/components/floating-support'
-import { PublicFooter } from '@/components/layout/components/public-footer'
+import { usePublicNavigation } from '@/components/public-navigation'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { useDialogState } from '@/hooks/use-dialog'
-import { useSystemConfig } from '@/hooks/use-system-config'
 import { cn } from '@/lib/utils'
-
-import '@/styles/beiapi-home.css'
 
 import supportQR from '../assets/support-qr.webp'
 import {
@@ -112,9 +108,13 @@ const commissionLadderBars = [
   { id: 'tier-5', height: 1, opacity: 1 },
 ] as const
 
-export function BeiAPIHome() {
+export function BeiAPIHome(props: {
+  systemName: string
+  logo: string
+  footer?: React.ReactNode
+}) {
   const { t } = useTranslation()
-  const { systemName } = useSystemConfig()
+  const { Link } = usePublicNavigation()
   const mainRef = useRef<HTMLElement>(null)
   const [activeSetupStep, setActiveSetupStep] = useState(0)
   const [modal, setModal, modalHandlers] = useDialogState<
@@ -135,7 +135,7 @@ export function BeiAPIHome() {
         <div className='home-scroll-progress' aria-hidden='true' />
         <section className='hero' aria-labelledby='hero-title'>
           <HomeHero
-            systemName={systemName}
+            systemName={props.systemName}
             signInLink={<Link to='/sign-in' />}
             serviceOpen={modal === 'service'}
             onServiceClick={() => setModal('service')}
@@ -163,7 +163,7 @@ export function BeiAPIHome() {
               </p>
             </div>
             <div data-reveal=''>
-              <ResearchHub />
+              <ResearchHub systemName={props.systemName} logo={props.logo} />
             </div>
           </div>
         </section>
@@ -732,7 +732,7 @@ export function BeiAPIHome() {
                       className='btn btn-outline'
                       variant='outline'
                       role='link'
-                      render={<Link to='/campus-partner' hash='campus-rules' />}
+                      render={<a href='/campus-partner#campus-rules' />}
                     >
                       {t('Read the full rules')}
                     </Button>
@@ -808,7 +808,7 @@ export function BeiAPIHome() {
           </div>
         </section>
       </main>
-      <PublicFooter />
+      {props.footer}
       <FloatingSupport
         qrSrc={supportQR}
         open={modal === 'community'}

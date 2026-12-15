@@ -16,12 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Link } from '@tanstack/react-router'
 import { Fragment, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
 import { HtmlContent } from '@/components/html-content'
+import { usePublicNavigation } from '@/components/public-navigation'
 import { Button } from '@/components/ui/button'
 import { useDialog } from '@/hooks/use-dialog'
 import { useStatus } from '@/hooks/use-status'
@@ -58,6 +58,7 @@ const NEW_API_FOOTER_ATTRIBUTION_KEY = [
 ].join('.')
 
 function FooterLinkItem(props: { link: FooterLink }) {
+  const { Link } = usePublicNavigation()
   const { t } = useTranslation()
   const isExternal = props.link.href.startsWith('http')
   const label = t(props.link.text)
@@ -89,6 +90,7 @@ function FooterLinkItem(props: { link: FooterLink }) {
 // copyright row when either is configured in System Settings → Site. Emits
 // fragmented siblings so the parent flex container's gap controls spacing.
 function LegalLinks(props: { leadingSeparator?: boolean }) {
+  const { Link } = usePublicNavigation()
   const { t } = useTranslation()
   const { status } = useStatus()
   const items: { key: string; label: string; href: string }[] = []
@@ -212,6 +214,7 @@ function ProjectAttribution(props: {
 }
 
 export function Footer(props: FooterProps) {
+  const { Link } = usePublicNavigation()
   const { t, i18n } = useTranslation()
   const {
     systemName,

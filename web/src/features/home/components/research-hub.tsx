@@ -29,11 +29,8 @@ import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { useSystemConfig } from '@/hooks/use-system-config'
 import { DEFAULT_LOGO } from '@/lib/constants'
 import { cn } from '@/lib/utils'
-
-import '@/styles/research-hub.css'
 
 const capabilities = [
   {
@@ -72,9 +69,9 @@ const capabilities = [
 
 type Capability = (typeof capabilities)[number]['id']
 
-export function ResearchHub() {
+export function ResearchHub(props: { systemName: string; logo: string }) {
   const { t } = useTranslation()
-  const { logo, systemName } = useSystemConfig()
+  const { logo, systemName } = props
   const mapRef = useRef<HTMLDivElement>(null)
   const [paths, setPaths] = useState<string[]>([])
   const [selected, setSelected] = useState<Capability | null>(null)

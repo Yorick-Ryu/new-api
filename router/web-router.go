@@ -1,12 +1,10 @@
 package router
 
 import (
-	"bytes"
 	"embed"
 	"net"
 	"net/http"
 	"net/url"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -25,18 +23,14 @@ type WebAssets struct {
 	Skills    *service.AcademicSkillsStore
 	BuildFS   embed.FS
 	IndexPage []byte
+	HomePage  []byte
 }
 
-// Build once from the analytics-injected index. Stylesheets in the head block
-// first paint, so the regular application styles follow the inline hero.
-func homeDocument(index, shell []byte) []byte {
-	if len(shell) == 0 || !bytes.Contains(index, []byte("<body>")) {
-		return nil
+func (assets WebAssets) document(req *http.Request) []byte {
+	if len(assets.HomePage) > 0 && useNativeHome(req) {
+		return assets.HomePage
 	}
-	styles := regexp.MustCompile(`<link\b[^>]*\brel="stylesheet"[^>]*>`)
-	links := styles.FindAll(index, -1)
-	body := bytes.Join([][]byte{[]byte("<body>"), shell, bytes.Join(links, nil)}, nil)
-	return bytes.Replace(styles.ReplaceAll(index, nil), []byte("<body>"), body, 1)
+	return assets.IndexPage
 }
 
 func useNativeHome(r *http.Request) bool {
@@ -92,9 +86,6 @@ func useNativeHome(r *http.Request) bool {
 func SetWebRouter(router *gin.Engine, assets WebAssets, pluginDispatcher gin.HandlerFunc) {
 	frontendFS := common.EmbedFolder(assets.BuildFS, "web/dist")
 	compress := gzip.Gzip(gzip.DefaultCompression)
-	// Older builds have no shell and keep serving the regular application.
-	shell, _ := assets.BuildFS.ReadFile("web/dist/home-shell.html")
-	home := homeDocument(assets.IndexPage, shell)
 
 	router.NoRoute(
 		pluginDispatcher,
@@ -120,11 +111,7 @@ func SetWebRouter(router *gin.Engine, assets WebAssets, pluginDispatcher gin.Han
 				return
 			}
 			c.Header("Cache-Control", "no-cache")
-			page := assets.IndexPage
-			if home != nil && useNativeHome(c.Request) {
-				page = home
-			}
-			c.Data(http.StatusOK, "text/html; charset=utf-8", page)
+			c.Data(http.StatusOK, "text/html; charset=utf-8", assets.document(c.Request))
 		},
 	)
 }

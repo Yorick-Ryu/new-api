@@ -16,28 +16,46 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
 import { LanguageSwitcher } from '@/components/language-switcher'
-import { NotificationPopover } from '@/components/notification-popover'
-import { ProfileDropdown } from '@/components/profile-dropdown'
+import { NotificationButton } from '@/components/notification-button'
+import { usePublicNavigation } from '@/components/public-navigation'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { SystemUpdateAction } from '@/features/system-update/system-update-action'
 import { useNotifications } from '@/hooks/use-notifications'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { useTopNavLinks } from '@/hooks/use-top-nav-links'
 import { resolveSiteName } from '@/lib/constants'
+import { ROLE } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { defaultTopNavLinks } from '../config/top-nav.config'
 import type { TopNavLink } from '../types'
 import { HeaderLogo } from './header-logo'
+
+const ProfileDropdown = lazy(async () => ({
+  default: (await import('@/components/profile-dropdown')).ProfileDropdown,
+}))
+const SystemUpdateAction = lazy(async () => ({
+  default: (await import('@/features/system-update/system-update-action'))
+    .SystemUpdateAction,
+}))
+const NotificationPopover = lazy(async () => ({
+  default: (await import('@/components/notification-popover'))
+    .NotificationPopover,
+}))
 
 const AUTH_PROMPT_SECONDS = 5
 
@@ -60,6 +78,7 @@ export interface PublicHeaderProps {
   showNavigation?: boolean
   showAuthButtons?: boolean
   showNotifications?: boolean
+  showDefaultsWhileLoading?: boolean
   className?: string
 }
 
@@ -76,7 +95,7 @@ export function PublicHeader(props: PublicHeaderProps) {
   } = props
 
   const { t, i18n } = useTranslation()
-  const navigate = useNavigate()
+  const { Link, go } = usePublicNavigation()
   const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [authPromptTarget, setAuthPromptTarget] =
@@ -87,13 +106,25 @@ export function PublicHeader(props: PublicHeaderProps) {
   const {
     systemName,
     logo: systemLogo,
-    loading,
+    loading: configLoading,
     logoLoaded,
   } = useSystemConfig()
+  const loading = configLoading && !props.showDefaultsWhileLoading
   const dynamicLinks = useTopNavLinks()
   const notifications = useNotifications()
-  const routerState = useRouterState()
-  const pathname = routerState.location.pathname
+  const [loadNotifications, setLoadNotifications] = useState(false)
+  const notificationTrigger = (
+    <NotificationButton
+      unreadCount={notifications.unreadCount}
+      aria-busy={loadNotifications}
+      onClick={() => {
+        setLoadNotifications(true)
+        notifications.setPopoverOpen(true)
+      }}
+    />
+  )
+  const pathname =
+    typeof window === 'undefined' ? '/' : window.location.pathname
 
   const user = auth.user
   const isAuthenticated = !!user
@@ -121,7 +152,13 @@ export function PublicHeader(props: PublicHeaderProps) {
       {t('Sign in')}
     </Button>
   )
-  if (isAuthenticated) authContent = <ProfileDropdown />
+  if (isAuthenticated) {
+    authContent = (
+      <Suspense fallback={<Skeleton className='size-8' />}>
+        <ProfileDropdown />
+      </Suspense>
+    )
+  }
   if (loading) authContent = <Skeleton className='h-8 w-20 rounded-lg' />
 
   useEffect(() => {
@@ -148,14 +185,14 @@ export function PublicHeader(props: PublicHeaderProps) {
     const timeoutId = window.setTimeout(() => {
       const redirect = authPromptTarget.href
       setAuthPromptTarget(null)
-      navigate({ to: '/sign-in', search: { redirect } })
+      go(`/sign-in?${new URLSearchParams({ redirect })}`)
     }, AUTH_PROMPT_SECONDS * 1000)
 
     return () => {
       window.clearInterval(intervalId)
       window.clearTimeout(timeoutId)
     }
-  }, [authPromptTarget, navigate])
+  }, [authPromptTarget, go])
 
   const closeAuthPrompt = useCallback(() => {
     setAuthPromptTarget(null)
@@ -165,8 +202,8 @@ export function PublicHeader(props: PublicHeaderProps) {
   const navigateToSignIn = useCallback(() => {
     const redirect = authPromptTarget?.href || '/'
     setAuthPromptTarget(null)
-    navigate({ to: '/sign-in', search: { redirect } })
-  }, [authPromptTarget?.href, navigate])
+    go(`/sign-in?${new URLSearchParams({ redirect })}`)
+  }, [authPromptTarget?.href, go])
 
   const handleNavLinkClick = useCallback(
     (
@@ -236,7 +273,11 @@ export function PublicHeader(props: PublicHeaderProps) {
                   )}
                 </span>
               </Link>
-              <SystemUpdateAction presentation='version' />
+              {(user?.role ?? 0) >= ROLE.ADMIN && (
+                <Suspense fallback={null}>
+                  <SystemUpdateAction presentation='version' />
+                </Suspense>
+              )}
             </div>
 
             {/* Desktop nav */}
@@ -293,17 +334,20 @@ export function PublicHeader(props: PublicHeaderProps) {
 
               {showLanguageSwitcher && <LanguageSwitcher />}
               {showThemeSwitch && <ThemeSwitch />}
-              {showNotifications && (
-                <NotificationPopover
-                  open={notifications.popoverOpen}
-                  onOpenChange={notifications.setPopoverOpen}
-                  unreadCount={notifications.unreadCount}
-                  activeTab={notifications.activeTab}
-                  onTabChange={notifications.setActiveTab}
-                  notice={notifications.notice}
-                  announcements={notifications.announcements}
-                  loading={notifications.loading}
-                />
+              {showNotifications && !loadNotifications && notificationTrigger}
+              {showNotifications && loadNotifications && (
+                <Suspense fallback={notificationTrigger}>
+                  <NotificationPopover
+                    open={notifications.popoverOpen}
+                    onOpenChange={notifications.setPopoverOpen}
+                    unreadCount={notifications.unreadCount}
+                    activeTab={notifications.activeTab}
+                    onTabChange={notifications.setActiveTab}
+                    notice={notifications.notice}
+                    announcements={notifications.announcements}
+                    loading={notifications.loading}
+                  />
+                </Suspense>
               )}
 
               {showAuthButtons && (
@@ -318,7 +362,9 @@ export function PublicHeader(props: PublicHeaderProps) {
             <div className='flex shrink-0 items-center gap-2 lg:hidden'>
               {showThemeSwitch && <ThemeSwitch />}
               {showAuthButtons && !loading && isAuthenticated && (
-                <ProfileDropdown />
+                <Suspense fallback={<Skeleton className='size-8' />}>
+                  <ProfileDropdown />
+                </Suspense>
               )}
               <Button
                 type='button'

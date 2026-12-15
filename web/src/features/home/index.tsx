@@ -20,9 +20,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { PublicLayout } from '@/components/layout'
+import { PublicFooter } from '@/components/layout/components/public-footer'
 import { RichContent } from '@/components/rich-content'
 import { useTheme } from '@/context/theme-provider'
+import { useSystemConfig } from '@/hooks/use-system-config'
 import { isLikelyHtml } from '@/lib/content-format'
+
+import '@/styles/beiapi-home.css'
+import '@/styles/research-hub.css'
 
 import { BeiAPIHome } from './components/beiapi-home'
 import { useHomePageContent } from './hooks'
@@ -74,6 +79,7 @@ function CustomHomeFrame({ src }: { src: string }) {
 
 export function Home() {
   const { t } = useTranslation()
+  const { systemName, logo } = useSystemConfig()
   const { content, isLoaded, isUrl } = useHomePageContent()
 
   useLayoutEffect(() => {
@@ -156,7 +162,11 @@ export function Home() {
 
   return (
     <PublicLayout showMainContainer={false}>
-      <BeiAPIHome />
+      <BeiAPIHome
+        systemName={systemName}
+        logo={logo}
+        footer={<PublicFooter />}
+      />
     </PublicLayout>
   )
 }

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "rsbuild dev",
-    "build": "rsbuild build && bun scripts/build-home.tsx",
+    "build": "rsbuild build && rsbuild build --config rsbuild.home.config.ts && bun scripts/build-home.tsx",
     "build:check": "bun check -b && bun run build",
     "typecheck": "bun check -b",
     "test:unit": "vitest run",

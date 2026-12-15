@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -90,6 +91,42 @@ export default defineConfig(({ envMode }) => {
     tools: {
       rspack: {
         plugins: [
+          {
+            apply(compiler: import('@rspack/core').Compiler) {
+              if (!isProd) return
+              // Resolve content-hashed files from the bundler graph. Never parse
+              // minified JavaScript or speculate on a route's data requests.
+              compiler.hooks.afterEmit.tap('HomeRouteAssets', (compilation) => {
+                const routes: Record<string, string[]> = {}
+                for (const module of compilation.modules) {
+                  const id = module.identifier().replaceAll('\\', '/')
+                  const match =
+                    /\/src\/routes\/(?:\(auth\)\/|_authenticated\/)?(sign-in|plans|pricing|rankings|about|campus-partner|dashboard|privacy-policy|user-agreement)(?:\/index)?\.tsx\?tsr-split=component/.exec(
+                      id
+                    )
+                  if (!match) continue
+                  const files = new Set<string>()
+                  for (const chunk of compilation.chunkGraph.getModuleChunksIterable(
+                    module
+                  )) {
+                    if (chunk.canBeInitial()) continue
+                    for (const group of chunk.groupsIterable) {
+                      for (const file of group.getFiles()) {
+                        if (/^static\/.*\.(?:css|js)$/.test(file)) {
+                          files.add(`/${file}`)
+                        }
+                      }
+                    }
+                  }
+                  if (files.size) routes[`/${match[1]}`] = [...files]
+                }
+                writeFileSync(
+                  path.join(compiler.outputPath, 'home-routes.json'),
+                  JSON.stringify(routes)
+                )
+              })
+            },
+          },
           tanstackRouter({
             target: 'react',
             // Dev: avoid per-route async chunks (reduces white flash on navigation + faster HMR feedback).

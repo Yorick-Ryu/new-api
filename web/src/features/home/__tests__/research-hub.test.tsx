@@ -22,6 +22,7 @@ import userEvent from '@testing-library/user-event'
 import i18next from 'i18next'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
+import { useSystemConfig } from '@/hooks/use-system-config'
 import en from '@/i18n/locales/en.json'
 import zh from '@/i18n/locales/zh.json'
 import { DEFAULT_LOGO } from '@/lib/constants'
@@ -49,10 +50,15 @@ afterEach(async () => {
   await i18next.changeLanguage('en')
 })
 
+function ConfiguredHub() {
+  const { systemName, logo } = useSystemConfig()
+  return <ResearchHub systemName={systemName} logo={logo} />
+}
+
 function renderHub() {
   return render(
     <QueryClientProvider client={client}>
-      <ResearchHub />
+      <ConfiguredHub />
     </QueryClientProvider>
   )
 }

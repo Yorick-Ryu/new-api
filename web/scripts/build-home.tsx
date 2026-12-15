@@ -16,16 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 
 import { createInstance } from 'i18next'
 import { JSDOM } from 'jsdom'
-import postcss from 'postcss'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToString } from 'react-dom/server'
 import { I18nextProvider } from 'react-i18next'
 
-import { HomeHero } from '../src/features/home/components/home-hero'
-import { ServiceDetails } from '../src/features/home/components/service-details'
+import { BeiAPIHome } from '../src/features/home/components/beiapi-home'
 import { convertDetectedLanguage } from '../src/i18n/languages'
 import { resolveSiteName } from '../src/lib/constants'
 import {
@@ -36,171 +34,6 @@ import {
   PRESET_DEFAULT_FONT,
 } from '../src/lib/theme-customization'
 import { THEME_STORAGE_KEYS } from '../src/lib/theme-storage'
-
-// The build runs without a router, account or API. Only public links belong here.
-const i18n = createInstance()
-await i18n.init({ lng: 'cimode', resources: {}, nsSeparator: false })
-const markup = renderToStaticMarkup(
-  <I18nextProvider i18n={i18n}>
-    <div id='home-shell' className='beiapi-home' translate='no'>
-      <header className='early-header'>
-        <a href='/'>
-          <img width='28' height='28' src='/beiapi.svg' alt='' />
-          __site__
-        </a>
-        <a className='btn btn-primary' href='/sign-in'>
-          {i18n.t('Sign in')}
-        </a>
-      </header>
-      <main className='hero'>
-        <HomeHero systemName='__site__' signInLink={<a href='/sign-in' />} />
-      </main>
-      <dialog aria-labelledby='early-service-title'>
-        <h2 id='early-service-title'>
-          {i18n.t('Service scope and usage guidelines')}
-        </h2>
-        <ServiceDetails />
-        <form method='dialog'>
-          <button type='submit' className='btn btn-primary'>
-            {i18n.t('Got it')}
-          </button>
-        </form>
-      </dialog>
-    </div>
-  </I18nextProvider>
-)
-const { document } = new JSDOM(markup).window
-const shell = document.querySelector('#home-shell')
-if (!shell) throw new Error('Missing homepage hero')
-const poster = readdirSync('dist/static/image').find((name) =>
-  /^codexbei-poster\.[\da-f]+\.avif$/.test(name)
-)
-if (!poster) throw new Error('Homepage build is missing the AVIF poster')
-const video = shell.querySelector('video')
-const campus = shell.querySelectorAll('a[href="#campus-partner"]')
-if (!video || !campus.length) throw new Error('Incomplete homepage hero')
-video.poster = `/static/image/${poster}`
-for (const link of campus) link.setAttribute('href', '/campus-partner')
-
-// Keep the same mobile breakpoints and hero geometry as the interactive version.
-const sheet = postcss.parse(readFileSync('src/styles/beiapi-home.css', 'utf8'))
-sheet.walkComments((comment) => {
-  comment.remove()
-})
-sheet.walkAtRules((rule) => {
-  if (rule.name !== 'media' || !rule.params.includes('max-width')) rule.remove()
-})
-sheet.walkRules((rule) => {
-  const selectors = rule.selectors.filter(
-    (selector) =>
-      !selector.replace(':not(:last-child)', '').includes(':') &&
-      document.querySelector(selector.replace(/^\.dark /, ''))
-  )
-  if (!selectors.length) rule.remove()
-  else rule.selectors = selectors
-})
-// Read the same compiled theme values as the app, including dark mode and
-// saved presets. Do not maintain a second palette for the first frame.
-const themeFile = readdirSync('dist/static/css').find((name) =>
-  /^index\.[\da-f]+\.css$/.test(name)
-)
-if (!themeFile) throw new Error('Missing application stylesheet')
-const appStyles = postcss.parse(
-  readFileSync(`dist/static/css/${themeFile}`, 'utf8')
-)
-const theme = postcss.root()
-const tokens = new Set(
-  [...sheet.toString().matchAll(/var\((--[\w-]+)/g)].map((match) => match[1])
-)
-for (const name of [
-  // Some presets alias the overview gradient to the chart palette.
-  '--chart-1',
-  '--chart-2',
-  '--radius',
-  '--text-sm',
-  '--text-sm--line-height',
-  '--font-body',
-  '--font-ui-sans',
-  '--font-public-sans',
-  '--font-serif',
-  'color-scheme',
-  'font-feature-settings',
-]) {
-  tokens.add(name)
-}
-appStyles.walkRules((rule) => {
-  if (!/^(:root|\.dark$|(?:\.dark )?\[data-theme-)/.test(rule.selector)) return
-  const selected = rule.clone({ nodes: [] })
-  for (const node of rule.nodes) {
-    if (node.type === 'decl' && tokens.has(node.prop)) {
-      selected.append(node.clone())
-    }
-  }
-  if (selected.nodes.length) theme.append(selected)
-})
-appStyles.walkAtRules('font-face', (rule) => {
-  theme.append(rule.clone())
-})
-const css = (
-  theme.toString() +
-  readFileSync('src/features/home/first-paint.css', 'utf8') +
-  sheet.toString()
-)
-  .replaceAll(/\/\*[\s\S]*?\*\//g, '')
-  .replaceAll(/\s+/g, ' ')
-
-// Build just the visible strings from the same locale files. Use text nodes, never
-// HTML from the browser's saved preferences. A shared cache needs only one document.
-const languages = {
-  zhCN: 'zh',
-  zhTW: 'zh-TW',
-  en: 'en',
-  fr: 'fr',
-  ru: 'ru',
-  ja: 'ja',
-  vi: 'vi',
-}
-// Only hint the selected language. English is bundled in the entry script.
-const localeScripts: Record<string, string> = {}
-for (const file of readdirSync('dist/static/js/async')) {
-  const match = /^locale-([a-zA-Z]+)\.[\da-f]+\.js$/.exec(file)
-  if (match && Object.hasOwn(languages, match[1])) {
-    localeScripts[match[1]] = `/static/js/async/${file}`
-  }
-}
-const strings: Record<string, Record<string, string>> = {}
-for (const [locale, file] of Object.entries(languages)) {
-  const dictionary = JSON.parse(
-    readFileSync(`src/i18n/locales/${file}.json`, 'utf8')
-  ).translation
-  strings[locale] = { ...dictionary, __site__: resolveSiteName('', locale) }
-}
-const translations: Record<string, string[]> = {}
-for (const locale of Object.keys(languages)) translations[locale] = []
-
-function localizedNodes(root: Element) {
-  const walker = root.ownerDocument.createTreeWalker(root, 4)
-  const nodes: Node[] = []
-  while (walker.nextNode()) {
-    if (walker.currentNode.nodeValue?.trim()) nodes.push(walker.currentNode)
-  }
-  for (const el of root.querySelectorAll('[aria-label]')) {
-    const label = el.getAttributeNode('aria-label')
-    if (label) nodes.push(label)
-  }
-  return nodes
-}
-for (const node of localizedNodes(shell)) {
-  const key = node.nodeValue ?? ''
-  for (const [locale, dictionary] of Object.entries(strings)) {
-    const value = dictionary[key.trim()]
-    translations[locale].push(
-      value ? key.replace(key.trim(), () => value) : key
-    )
-  }
-  node.nodeValue = translations.zhCN.at(-1) ?? key
-}
-delete translations.zhCN
 
 const preferences = {
   preset: [...THEME_PRESET_VALUES],
@@ -235,68 +68,220 @@ function applyPreferences(
   }
 }
 
-function activate(
-  root: HTMLElement,
-  labels: Record<string, string[]>,
-  detect: typeof convertDetectedLanguage,
-  nodes: typeof localizedNodes,
-  scripts: Record<string, string>
-) {
-  let preferred = navigator.language
-  try {
-    preferred = localStorage.getItem('i18nextLng') || preferred
-  } catch {}
-  const lang = detect(preferred).split('-')[0]
-  if (Object.hasOwn(scripts, lang)) {
-    const hint = document.createElement('link')
-    hint.rel = 'preload'
-    hint.as = 'script'
-    hint.fetchPriority = 'low'
-    hint.href = scripts[lang]
-    document.head.append(hint)
-  }
-  if (lang !== 'zhCN') {
-    const values = Object.hasOwn(labels, lang) ? labels[lang] : labels.en
-    nodes(root).forEach((node, i) => {
-      node.nodeValue = values[i]
-    })
-  }
-  const aff = new URLSearchParams(location.search).get('aff')
-  if (aff) {
-    root
-      .querySelectorAll<HTMLAnchorElement>('a[href="/sign-in"]')
-      .forEach((a) => {
-        a.search = new URLSearchParams({ aff }).toString()
-      })
-  }
-  // The regular dialog portal only exists once React mounts.
-  const service = root.querySelector('button[aria-haspopup="dialog"]')
-  const dialog = root.querySelector('dialog')
-  service?.addEventListener('click', () => dialog?.showModal())
-  // The support dialog loads its QR code on demand after React takes over.
-  const consult = root.querySelector('.hero-consult-btn')
-  consult?.addEventListener('click', () =>
-    consult.setAttribute('aria-busy', 'true')
+// Keep the same public component tree at build time and during hydration.
+// Neither rendering this page nor extracting labels needs the application router.
+const i18n = createInstance()
+await i18n.init({ lng: 'cimode', resources: {}, nsSeparator: false })
+const markup = renderToString(
+  <I18nextProvider i18n={i18n}>
+    <>
+      <BeiAPIHome systemName='__site__' logo='' />
+      {null}
+    </>
+  </I18nextProvider>
+)
+const shell = new JSDOM(readFileSync('dist/home.html', 'utf8'))
+const { document } = shell.window
+const root = document.querySelector<HTMLElement>('#root')
+if (!root) throw new Error('Homepage template has no root')
+root.innerHTML = markup
+const video = root.querySelector('video')
+const image = root.querySelector<HTMLImageElement>('.tutorial-brand-logo')
+if (!video || !image) throw new Error('Incomplete homepage assets')
+function asset(folder: string, pattern: RegExp) {
+  const file = readdirSync(`dist/static/${folder}`).find((name) =>
+    pattern.test(name)
   )
-  const video = root.querySelector('video')
-  if (!video) return
-  for (const button of root.querySelectorAll<HTMLButtonElement>(
-    '[data-start]'
-  )) {
-    button.addEventListener('click', () => {
+  if (!file) throw new Error(`Missing homepage asset ${pattern}`)
+  return `/static/${folder}/${file}`
+}
+const poster = asset('image', /^codexbei-poster\.[\da-f]+\.avif$/)
+video.poster = poster
+image.src = asset('svg', /^codexbei\.[\da-f]+\.svg$/)
+root.querySelectorAll('link[rel=preload]').forEach((link) => link.remove())
+// A single small critical stylesheet avoids another high-latency round trip.
+const stylesheet = document.querySelector<HTMLLinkElement>(
+  'link[rel=stylesheet]'
+)
+if (!stylesheet) throw new Error('Missing homepage styles')
+const style = document.createElement('style')
+style.textContent = readFileSync(
+  `dist${stylesheet.getAttribute('href')}`,
+  'utf8'
+)
+stylesheet.replaceWith(style)
+const hint = document.createElement('link')
+hint.rel = 'preload'
+hint.setAttribute('as', 'image')
+hint.href = poster
+hint.setAttribute('fetchpriority', 'high')
+document.head.querySelector('meta[charset]')?.after(hint)
+root.insertAdjacentHTML(
+  'beforebegin',
+  '<div id="home-header"></div><header id="early-header" class="beiapi-home"><a href="/"><img width="28" height="28" src="/beiapi.svg" alt="">__site__</a><a class="btn btn-primary" href="/sign-in">Sign in</a></header>'
+)
+
+// Only include strings used by the homepage and its shared menus and dialogs.
+const files = [
+  'features/home/components/{beiapi-home,home-hero,installation-video,research-hub,service-details}.tsx',
+  'components/layout/components/{public-header,footer,public-footer}.tsx',
+  'components/{language-switcher,theme-switch,notification-popover,notification-button,profile-dropdown,sign-out-dialog,dialog,confirm-dialog,rich-content,html-content}.tsx',
+  'components/ui/{dialog,markdown}.tsx',
+  'components/floating-support/index.tsx',
+  'hooks/{use-top-nav-links,use-user-display}.ts',
+  'features/system-update/*.{ts,tsx}',
+]
+const sources = files
+  .flatMap((pattern) => [...new Bun.Glob(pattern).scanSync('src')])
+  .map((file) => readFileSync(`src/${file}`, 'utf8'))
+  .join('\n')
+const languages = {
+  zhCN: 'zh',
+  zhTW: 'zh-TW',
+  en: 'en',
+  fr: 'fr',
+  ru: 'ru',
+  ja: 'ja',
+  vi: 'vi',
+}
+const resources: Record<string, { translation: Record<string, string> }> = {}
+const keys = new Set(
+  [...sources.matchAll(/(['"])((?:\\.|(?!\1)[^\\\n])*)\1/g)].map((m) =>
+    m[2].replaceAll("\\'", "'")
+  )
+)
+function localizedNodes(root: Element) {
+  const walker = root.ownerDocument.createTreeWalker(root, 4)
+  const nodes: Node[] = []
+  while (walker.nextNode()) {
+    if (
+      walker.currentNode.parentElement?.tagName !== 'SCRIPT' &&
+      walker.currentNode.nodeValue?.trim()
+    ) {
+      nodes.push(walker.currentNode)
+    }
+  }
+  for (const el of root.querySelectorAll('[aria-label]')) {
+    const label = el.getAttributeNode('aria-label')
+    if (label) nodes.push(label)
+  }
+  return nodes
+}
+const nodes = localizedNodes(document.body)
+const source = nodes.map((node) => node.nodeValue?.trim() ?? '')
+for (const key of source) keys.add(key)
+for (const [locale, file] of Object.entries(languages)) {
+  const all = JSON.parse(
+    readFileSync(`src/i18n/locales/${file}.json`, 'utf8')
+  ).translation
+  const translation: Record<string, string> = {
+    __site__: resolveSiteName('', locale),
+  }
+  for (const key of keys) {
+    if (Object.hasOwn(all, key) && all[key] !== key) translation[key] = all[key]
+  }
+  resources[locale] = { translation }
+}
+const positions: Record<number, string> = {}
+for (const [index, key] of source.entries()) {
+  const value = resources.zhCN.translation[key] || key
+  if (
+    !Object.values(resources).some((bundle) =>
+      Object.hasOwn(bundle.translation, key)
+    )
+  ) {
+    continue
+  }
+  positions[index] = key
+  nodes[index].nodeValue = value
+}
+const app = new JSDOM(readFileSync('dist/index.html', 'utf8')).window.document
+const assets = [...app.querySelectorAll('script[src],link[rel=stylesheet]')]
+  .map((el) => el.getAttribute('src') || el.getAttribute('href'))
+  .filter((url) => url?.startsWith('/static/'))
+const routes: Record<string, string[]> = JSON.parse(
+  readFileSync('dist/home-routes.json', 'utf8')
+)
+// Keep large optional libraries (e.g. pricing charts) out of speculative traffic.
+for (const [route, files] of Object.entries(routes)) {
+  routes[route] = files.filter(
+    (file) => !assets.includes(file) && statSync(`dist${file}`).size < 300_000
+  )
+}
+// The dashboard index redirects to its landing route and has no split component.
+routes['/dashboard'] ??= []
+const data = document.createElement('script')
+data.id = 'home-data'
+data.type = 'application/json'
+data.textContent = JSON.stringify({ resources, assets, routes }).replaceAll(
+  '<',
+  '\\u003c'
+)
+document.body.append(data)
+
+function activate(
+  detect: typeof convertDetectedLanguage,
+  readNodes: typeof localizedNodes,
+  positions: Record<number, string>
+) {
+  const root = document.querySelector<HTMLElement>('#root')
+  if (!root) return
+  let lang = navigator.language
+  const aff = new URLSearchParams(location.search).get('aff')?.trim()
+  try {
+    if (aff) localStorage.setItem('aff', aff)
+    lang = localStorage.getItem('i18nextLng') || lang
+  } catch {
+    /* Preferences are optional. */
+  }
+  const code = detect(lang).split('-')[0]
+  const { resources } = JSON.parse(
+    document.querySelector('#home-data')?.textContent || '{}'
+  )
+  const language = Object.hasOwn(resources, code) ? code : 'en'
+  root.dataset.language = language
+  if (language !== 'zhCN') {
+    const nodes = readNodes(document.body)
+    const dictionary = resources[language].translation
+    for (const [index, key] of Object.entries(positions)) {
+      nodes[Number(index)].nodeValue = dictionary[key] || key
+    }
+  }
+  function early(event: MouseEvent) {
+    if (root.dataset.ready || !(event.target instanceof Element)) return
+    const link = event.target.closest('a')
+    if (aff && link?.getAttribute('href') === '/sign-in') {
+      link.search = new URLSearchParams({ aff }).toString()
+    }
+    const button = event.target.closest('button')
+    if (!button) return
+    if (button.dataset.start) {
+      const video = root.querySelector('video')
+      if (!video) return
       video.currentTime = Number(button.dataset.start)
       void video.play().catch(() => video.focus())
-    })
+      return
+    }
+    root
+      .querySelector('[data-home-pending]')
+      ?.removeAttribute('data-home-pending')
+    button.dataset.homePending = ''
   }
+  document.body.addEventListener('click', early)
+  document.addEventListener(
+    'home-ready',
+    () => document.body.removeEventListener('click', early),
+    { once: true }
+  )
 }
-const labels = JSON.stringify(translations).replaceAll('<', '\\u003c')
-const setupTheme = `(${applyPreferences.toString()})(${JSON.stringify(themeOptions)},${JSON.stringify(PRESET_DEFAULT_FONT)})`
-const script = `(${activate.toString()})(document.querySelector("#home-shell"),${
-  labels
-},${convertDetectedLanguage.toString()},${localizedNodes.toString()},${JSON.stringify(localeScripts)})`
-writeFileSync(
-  'dist/home-shell.html',
-  `<link rel="preload" as="image" fetchpriority="high" href="/static/image/${poster}"><style id="home-critical">${css}</style><script>${setupTheme}</script>${shell.outerHTML}<script>${
-    script
-  }</script>`
-)
+const setup = document.createElement('script')
+setup.textContent = `(${applyPreferences.toString()})(${JSON.stringify(
+  themeOptions
+)},${JSON.stringify(PRESET_DEFAULT_FONT)})`
+document.body.prepend(setup)
+const boot = document.createElement('script')
+boot.textContent = `(${activate.toString()})(${convertDetectedLanguage.toString()},${localizedNodes.toString()},${JSON.stringify(
+  positions
+).replaceAll('<', '\\u003c')})`
+document.body.append(boot)
+writeFileSync('dist/home.html', shell.serialize())

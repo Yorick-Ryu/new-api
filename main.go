@@ -48,6 +48,9 @@ var buildFS embed.FS
 //go:embed web/dist/index.html
 var indexPage []byte
 
+// Older frontend builds can still fall back to the application document.
+var homePage, _ = buildFS.ReadFile("web/dist/home.html")
+
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "plugin" {
 		os.Exit(jsplugin.RunCLI(os.Args[2:], os.Stdout, os.Stderr))
@@ -237,6 +240,7 @@ func main() {
 		BuildFS:   buildFS,
 		Skills:    skills,
 		IndexPage: indexPage,
+		HomePage:  homePage,
 	})
 	var port = os.Getenv("PORT")
 	if port == "" {
@@ -297,6 +301,7 @@ func InjectUmamiAnalytics() {
 	analyticsInject := []byte(analyticsInjectBuilder.String())
 	placeholder := []byte("<!--umami-->\n")
 	indexPage = bytes.ReplaceAll(indexPage, placeholder, analyticsInject)
+	homePage = bytes.ReplaceAll(homePage, placeholder, analyticsInject)
 }
 
 func InjectGoogleAnalytics() {
@@ -320,6 +325,7 @@ func InjectGoogleAnalytics() {
 	analyticsInject := []byte(analyticsInjectBuilder.String())
 	placeholder := []byte("<!--Google Analytics-->\n")
 	indexPage = bytes.ReplaceAll(indexPage, placeholder, analyticsInject)
+	homePage = bytes.ReplaceAll(homePage, placeholder, analyticsInject)
 }
 
 func InitResources() error {
