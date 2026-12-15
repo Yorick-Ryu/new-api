@@ -12,6 +12,7 @@ type AnnouncementDelivery struct {
 	UserID         int   `gorm:"primaryKey;autoIncrement:false"`
 	AnnouncementID int64 `gorm:"primaryKey;autoIncrement:false"`
 	CreatedAt      int64
+	ClickedAt      *int64 // First primary-button click in Unix seconds, nil until reported.
 }
 
 func ClaimAnnouncementPopup(userID int, announcementID int64) (bool, error) {
@@ -29,6 +30,14 @@ func ClaimAnnouncementPopup(userID int, announcementID int64) (bool, error) {
 		return false, err
 	}
 	return true, nil
+}
+
+// Only update a previously claimed delivery. Concurrent reports and retries
+// cannot replace its first timestamp or create deliveries for other accounts.
+func RecordAnnouncementClick(userID int, announcementID int64) error {
+	return DB.Model(&AnnouncementDelivery{}).
+		Where("user_id = ? AND announcement_id = ? AND clicked_at IS NULL", userID, announcementID).
+		UpdateColumn("clicked_at", common.GetTimestamp()).Error
 }
 
 // ValidateAnnouncementRecipients checks distinct IDs before publishing so a

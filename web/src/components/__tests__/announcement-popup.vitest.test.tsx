@@ -252,6 +252,7 @@ it('queues an invitation behind public announcements without storing it in brows
     await screen.findByRole('dialog', { name: '🎓 Group benefits' })
   ).toBeDefined()
   expect(await screen.findByText('Exclusive invitation')).toBeDefined()
+  expect(post).toHaveBeenCalledTimes(1)
   expect(post).toHaveBeenCalledWith('/api/user/self/announcement-popup')
   expect(screen.queryByRole('img')).toBeNull()
   await user.click(
@@ -266,7 +267,12 @@ it('queues an invitation behind public announcements without storing it in brows
   expect(localStorage.getItem('announcement-popup-read:1')).not.toContain(
     'Exclusive invitation'
   )
-  await waitFor(() => expect(post).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(3))
+  expect(post.mock.calls.map(([url]) => url)).toEqual([
+    '/api/user/self/announcement-popup',
+    '/api/user/self/announcement-popup/1/click',
+    '/api/user/self/announcement-popup',
+  ])
 })
 
 it('dismisses a targeted invitation and uses the server response for a different account', async () => {
@@ -299,6 +305,9 @@ it('dismisses a targeted invitation and uses the server response for a different
     useAuthStore.getState().auth.setUser({ id: 2, username: 'second', role: 1 })
   )
   await waitFor(() => expect(post).toHaveBeenCalledTimes(3))
+  expect(post).not.toHaveBeenCalledWith(
+    '/api/user/self/announcement-popup/1/click'
+  )
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
@@ -338,9 +347,16 @@ it('ignores a late response for an account that has signed out', async () => {
 
 it('treats a standalone image URL as the QR code only after applying', async () => {
   const url = 'https://example.org/group-qr.png?size=320&lang=zh'
-  vi.spyOn(api, 'post').mockResolvedValueOnce({
-    data: { success: true, data: { ...announcement, applicationContent: url } },
-  })
+  const post = vi
+    .spyOn(api, 'post')
+    .mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: { ...announcement, applicationContent: url },
+      },
+    })
+    .mockRejectedValueOnce(new Error('Click reporting unavailable'))
+    .mockResolvedValue({ data: { success: true, data: null } })
   const view = mount([])
   act(() =>
     view.client.setQueryData(['status'], {
@@ -356,10 +372,16 @@ it('treats a standalone image URL as the QR code only after applying', async () 
   await user.click(apply)
   const image = await screen.findByRole('img', { name: 'QR code' })
   expect(image.getAttribute('src')).toBe(url)
+  await user.click(screen.getByRole('button', { name: 'I understand' }))
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(3))
+  expect(post.mock.calls.filter(([url]) => url.endsWith('/click'))).toEqual([
+    ['/api/user/self/announcement-popup/1/click'],
+  ])
 })
 
 it('keeps a targeted notice without application content as a single step', async () => {
-  vi.spyOn(api, 'post')
+  const post = vi
+    .spyOn(api, 'post')
     .mockResolvedValueOnce({ data: { success: true, data: announcement } })
     .mockResolvedValue({ data: { success: true, data: null } })
   const view = mount([])
@@ -376,6 +398,40 @@ it('keeps a targeted notice without application content as a single step', async
   ).toBeNull()
   await user.click(close)
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(post).toHaveBeenCalledWith('/api/user/self/announcement-popup/1/click')
+})
+
+it('tracks only the delivered announcement when opening a link', async () => {
+  const post = vi
+    .spyOn(api, 'post')
+    .mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: {
+          ...announcement,
+          id: 1800000000000,
+          popupAction: 'link',
+          linkUrl: '/docs',
+        },
+      },
+    })
+    .mockResolvedValue({ data: { success: true, data: null } })
+  const view = mount([])
+  act(() =>
+    view.client.setQueryData(['status'], {
+      announcements_enabled: true,
+      has_targeted_popups: true,
+    })
+  )
+  const link = await screen.findByRole('link', { name: 'Open link' })
+  link.addEventListener('click', (event) => event.preventDefault())
+  await userEvent.click(link)
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith(
+      '/api/user/self/announcement-popup/1800000000000/click'
+    )
+  )
+  expect(screen.queryByRole('dialog')).toBeNull()
 })
 
 it('shows a custom public title and keeps the default for whitespace', async () => {

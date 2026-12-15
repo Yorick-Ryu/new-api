@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -412,6 +413,19 @@ func ClaimAnnouncementPopup(c *gin.Context) {
 			common.ApiSuccess(c, popup)
 			return
 		}
+	}
+	common.ApiSuccess(c, nil)
+}
+
+func RecordAnnouncementClick(c *gin.Context) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 || id > 1<<53-1 {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	if err := model.RecordAnnouncementClick(c.GetInt("id"), id); err != nil {
+		common.ApiError(c, err)
+		return
 	}
 	common.ApiSuccess(c, nil)
 }

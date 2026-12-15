@@ -128,7 +128,7 @@ it('previews a popup and saves the popup option with the announcement', async ()
   const preview = await screen.findByRole('dialog', {
     name: 'Important announcement',
   })
-  expect(within(preview).getByText('Important update')).toBeDefined()
+  expect(await within(preview).findByText('Important update')).toBeDefined()
   await user.click(screen.getByRole('button', { name: 'I understand' }))
   await user.click(screen.getByRole('button', { name: 'Add' }))
   await user.click(screen.getByRole('button', { name: 'Save Settings' }))
@@ -141,6 +141,9 @@ it('previews a popup and saves the popup option with the announcement', async ()
 })
 
 it('requires valid recipients, previews a custom second popup and saves only distinct account IDs', async () => {
+  const post = vi
+    .spyOn(api, 'post')
+    .mockResolvedValue({ data: { success: true } })
   const put = vi
     .spyOn(api, 'put')
     .mockResolvedValue({ data: { success: true } })
@@ -206,6 +209,7 @@ it('requires valid recipients, previews a custom second popup and saves only dis
   ).toBe('https://example.org/qr.png')
   expect(screen.getByText('Contact us')).toBeDefined()
   await user.click(screen.getByRole('button', { name: 'Done' }))
+  expect(post).not.toHaveBeenCalled()
   expect(put).not.toHaveBeenCalled()
   await user.click(add)
   await user.click(screen.getByRole('button', { name: 'Save Settings' }))

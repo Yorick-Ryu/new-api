@@ -15,6 +15,13 @@ import (
 	"gorm.io/gorm/schema"
 )
 
+// Schema shipped in v1.0.0-rc.52.beiapi.2, before click tracking.
+type announcementDeliveryV1 struct {
+	UserID         int   `gorm:"primaryKey;autoIncrement:false"`
+	AnnouncementID int64 `gorm:"primaryKey;autoIncrement:false"`
+	CreatedAt      int64
+}
+
 func TestAnnouncementDelivery(t *testing.T) {
 	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
 		t.Run(dialect, func(t *testing.T) {
@@ -82,6 +89,57 @@ func TestAnnouncementDelivery(t *testing.T) {
 				assert.Equal(t, test.want, got)
 			}
 			assert.Error(t, DB.Create(&AnnouncementDelivery{UserID: 42, AnnouncementID: id}).Error)
+			var delivery AnnouncementDelivery
+			require.NoError(t, DB.Where("user_id = ? AND announcement_id = ?", 42, id).First(&delivery).Error)
+			require.Nil(t, delivery.ClickedAt)
+			require.NoError(t, RecordAnnouncementClick(99, id))
+			require.NoError(t, RecordAnnouncementClick(42, id+2))
+			var count int64
+			require.NoError(t, DB.Model(&AnnouncementDelivery{}).Count(&count).Error)
+			require.EqualValues(t, 3, count)
+
+			start := time.Now().Unix()
+			for i := range errs {
+				wg.Go(func() { errs[i] = RecordAnnouncementClick(42, id) })
+			}
+			wg.Wait()
+			for _, err := range errs {
+				require.NoError(t, err)
+			}
+			require.NoError(t, DB.First(&delivery).Error)
+			require.NotNil(t, delivery.ClickedAt)
+			assert.GreaterOrEqual(t, *delivery.ClickedAt, start)
+			assert.LessOrEqual(t, *delivery.ClickedAt, time.Now().Unix())
+			require.NoError(t, DB.Model(&AnnouncementDelivery{}).Where("clicked_at IS NOT NULL").Count(&count).Error)
+			assert.EqualValues(t, 1, count)
+
+			// Recreate only this test's prefixed table to exercise an in-place upgrade.
+			require.NoError(t, DB.Migrator().DropTable(&AnnouncementDelivery{}))
+			table := DB.NamingStrategy.TableName("AnnouncementDelivery")
+			require.NoError(t, DB.Table(table).AutoMigrate(&announcementDeliveryV1{}))
+			old := announcementDeliveryV1{UserID: 42, AnnouncementID: id, CreatedAt: 1700000000}
+			require.NoError(t, DB.Table(table).Create(&old).Error)
+			require.NoError(t, DB.AutoMigrate(&AnnouncementDelivery{}))
+			delivery = AnnouncementDelivery{}
+			require.NoError(t, DB.First(&delivery).Error)
+			assert.Equal(t, AnnouncementDelivery{UserID: 42, AnnouncementID: id, CreatedAt: old.CreatedAt}, delivery)
+			assert.Error(t, DB.Create(&AnnouncementDelivery{UserID: 42, AnnouncementID: id}).Error)
+			require.NoError(t, RecordAnnouncementClick(42, id))
+			require.NoError(t, DB.First(&delivery).Error)
+			require.NotNil(t, delivery.ClickedAt)
+			// Set a distinct historical timestamp to catch overwrites within one second.
+			const firstClick int64 = 1700000001
+			require.NoError(t, DB.Model(&delivery).UpdateColumn("clicked_at", firstClick).Error)
+			recorder.reset()
+			require.NoError(t, DB.AutoMigrate(&AnnouncementDelivery{}))
+			assert.Empty(t, recorder.schemaMutations())
+			require.NoError(t, RecordAnnouncementClick(42, id))
+			var preserved AnnouncementDelivery
+			require.NoError(t, DB.First(&preserved).Error)
+			require.NotNil(t, preserved.ClickedAt)
+			assert.Equal(t, firstClick, *preserved.ClickedAt)
+			assert.Equal(t, old.CreatedAt, preserved.CreatedAt)
+
 		})
 	}
 }

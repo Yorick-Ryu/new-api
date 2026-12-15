@@ -39,6 +39,7 @@ import { useAuthStore } from '@/stores/auth-store'
 type AnnouncementPopupProps = {
   announcement: AnnouncementItem
   onAcknowledge: () => void
+  onPrimaryClick?: () => void
 }
 
 const buttonClass =
@@ -47,6 +48,7 @@ const buttonClass =
 export function AnnouncementPopup({
   announcement,
   onAcknowledge,
+  onPrimaryClick,
 }: AnnouncementPopupProps) {
   const { t } = useTranslation()
   const [showDetails, setShowDetails] = useState(false)
@@ -55,6 +57,11 @@ export function AnnouncementPopup({
   const cancel = fields.cancelLabel || (action === 'close' ? '' : t('Not now'))
   const primary = fields.primaryLabel || primaryPlaceholder(action, t)
   const details = fields.detailsContent
+  const handlePrimaryClick = () => {
+    onPrimaryClick?.()
+    if (action === 'details' && details) setShowDetails(true)
+    else onAcknowledge()
+  }
   const markdown = /^https?:\/\/[^\s<>]+$/iu.test(details)
     ? `![${t('QR code')}](<${details}>)`
     : details
@@ -101,18 +108,12 @@ export function AnnouncementPopup({
                 href={fields.linkUrl}
                 target='_blank'
                 rel='noopener noreferrer'
-                onClick={onAcknowledge}
+                onClick={handlePrimaryClick}
               >
                 {primary}
               </a>
             ) : (
-              <Button
-                className={buttonClass}
-                onClick={() => {
-                  if (action === 'details' && details) setShowDetails(true)
-                  else onAcknowledge()
-                }}
-              >
+              <Button className={buttonClass} onClick={handlePrimaryClick}>
                 {primary}
               </Button>
             )}
@@ -136,6 +137,17 @@ export function AnnouncementPopup({
 }
 
 function TargetedReminder() {
+  const { mutate: recordClick } = useMutation({
+    mutationFn: async (id: number) => {
+      const response = await api.post<{ success: boolean }>(
+        `/api/user/self/announcement-popup/${id}/click`
+      )
+      requireServerSuccess(response.data)
+    },
+    retry: false,
+    gcTime: 0,
+    meta: { errorToast: false },
+  })
   const { mutate, data, reset, isIdle } = useMutation({
     mutationFn: async () => {
       const response = await api.post<{
@@ -185,6 +197,9 @@ function TargetedReminder() {
       key={data.id}
       announcement={data}
       onAcknowledge={reset}
+      onPrimaryClick={() => {
+        if (data.id) recordClick(data.id)
+      }}
     />
   )
 }
