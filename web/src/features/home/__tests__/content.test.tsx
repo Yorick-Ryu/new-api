@@ -34,6 +34,7 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18next from 'i18next'
+import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { ThemeProvider } from '@/context/theme-provider'
@@ -44,7 +45,7 @@ import { STATUS_QUERY_KEY } from '@/lib/status-query'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { Home } from '..'
-import { startHomeRequests, takeSetupRequest } from '../startup'
+import { StandaloneHome } from '../components/beiapi-home'
 
 let client: QueryClient
 const homeResponse = { success: true, data: '' }
@@ -100,68 +101,46 @@ afterEach(async () => {
   await i18next.changeLanguage('en')
 })
 
+test('the standalone page hydrates in place without the app router or a second content request', async () => {
+  const home = <StandaloneHome systemName='Bei API' logo='' />
+  const container = document.createElement('div')
+  container.innerHTML = renderToString(home)
+  document.body.append(container)
+  const hero = container.querySelector('.hero-h1')
+  const video = container.querySelector('video')
+  expect(hero).toHaveTextContent('Bei API')
+  expect(video).toHaveAttribute('preload', 'none')
+  expect(container.querySelector('header a[href="/sign-in"]')).toBeTruthy()
+  expect(container.querySelector('a[href="/plans"]')).toBeTruthy()
+  const view = render(home, { container, hydrate: true })
+  view.rerender(
+    <StandaloneHome
+      systemName='Bei API'
+      logo=''
+      header={<header>Navigation</header>}
+      footer={<footer>Footer</footer>}
+    />
+  )
+  expect(container.querySelectorAll(':scope > header')).toHaveLength(1)
+  expect(container.querySelector(':scope > header')).toHaveTextContent(
+    'Navigation'
+  )
+  expect(container.querySelector('.hero-h1')).toBe(hero)
+  expect(container.querySelector('video')).toBe(video)
+  expect(api.get).not.toHaveBeenCalled()
+  const user = userEvent.setup()
+  await user.click(
+    screen.getByRole('button', { name: 'Discuss a partnership' })
+  )
+  expect(
+    await screen.findByRole('dialog', {
+      name: 'Contact Bei · Consultation and support',
+    })
+  ).toBeVisible()
+  await user.keyboard('{Escape}')
+})
+
 describe('configured homepage rendering', () => {
-  test('keeps the static hero until the early homepage request resolves, without fetching twice', async () => {
-    const shell = document.createElement('div')
-    shell.id = 'home-shell'
-    shell.textContent = 'Static hero'
-    document.body.prepend(shell)
-    let resolve = () => {}
-    const pending = new Promise<void>((done) => {
-      resolve = done
-    })
-    vi.mocked(api.get).mockImplementation(async (url) => {
-      if (url === '/api/home_page_content') await pending
-      return { data: { success: true, data: '' } }
-    })
-    try {
-      startHomeRequests()
-      expect(vi.mocked(api.get).mock.calls.map(([url]) => url)).toEqual([
-        '/api/setup',
-        '/api/home_page_content',
-      ])
-      await takeSetupRequest()
-      expect(takeSetupRequest()).toBeUndefined()
-      await renderHome()
-      expect(shell).toBeVisible()
-      resolve()
-      expect(
-        await screen.findByRole('heading', { level: 1, name: 'Bei API' })
-      ).toBeVisible()
-      expect(shell).not.toBeInTheDocument()
-      expect(
-        vi
-          .mocked(api.get)
-          .mock.calls.filter(([url]) => url === '/api/home_page_content')
-      ).toHaveLength(1)
-    } finally {
-      resolve()
-      shell.remove()
-    }
-  })
-  test('keeps the hero still and opens a consultation requested before startup', async () => {
-    const shell = document.createElement('div')
-    shell.id = 'home-shell'
-    const button = document.createElement('button')
-    button.className = 'hero-consult-btn'
-    button.setAttribute('aria-busy', 'true')
-    shell.append(button)
-    document.body.prepend(shell)
-    try {
-      await renderHome()
-      const dialog = await screen.findByRole('dialog', {
-        name: 'Contact Bei · Consultation and support',
-      })
-      expect(dialog).toBeVisible()
-      expect(shell).not.toBeInTheDocument()
-      expect(document.querySelector('#root .hero')).toHaveAttribute(
-        'data-prerendered'
-      )
-      await userEvent.setup().keyboard('{Escape}')
-    } finally {
-      shell.remove()
-    }
-  })
   test('empty content replaces a cached iframe with the native homepage', async () => {
     localStorage.setItem('home_page_content', 'https://old.example/home')
     await renderHome()
@@ -170,6 +149,11 @@ describe('configured homepage rendering', () => {
     ).toBeVisible()
     expect(document.querySelector('iframe')).not.toBeInTheDocument()
     expect(localStorage.getItem('home_page_content')).toBeNull()
+    expect(
+      vi
+        .mocked(api.get)
+        .mock.calls.filter(([url]) => url === '/api/home_page_content')
+    ).toHaveLength(1)
     expect(
       screen.getByRole('link', {
         name: 'Designed and developed based on New API.',

@@ -321,9 +321,6 @@ html[data-switching-theme]:has(.beiapi-home)
   .beiapi-home .hero-enter {
     animation: beiapi-hero-rise 0.38s var(--home-ease-out) backwards;
   }
-  .beiapi-home .hero[data-prerendered] .hero-enter {
-    animation: none;
-  }
   .beiapi-home .hero-enter-1 {
     animation-delay: 0ms;
   }

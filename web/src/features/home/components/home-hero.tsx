@@ -26,9 +26,9 @@ import {
   ArrowUpRight01Icon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { usePublicNavigation } from '@/components/public-navigation'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 
@@ -37,23 +37,22 @@ import { InstallationVideo } from './installation-video'
 
 type HomeHeroProps = {
   systemName: string
-  signInLink: ReactElement
-  serviceOpen?: boolean
-  onServiceClick?: () => void
-  communityOpen?: boolean
-  onCommunityClick?: () => void
+  serviceOpen: boolean
+  onServiceClick: () => void
+  communityOpen: boolean
+  onCommunityClick: () => void
 }
 
 // Render the same hero at build time and when the interactive route takes over.
 export function HomeHero({
   systemName,
-  signInLink,
-  serviceOpen = false,
+  serviceOpen,
   onServiceClick,
-  communityOpen = false,
+  communityOpen,
   onCommunityClick,
 }: HomeHeroProps) {
   const { t } = useTranslation()
+  const { Link } = usePublicNavigation()
   return (
     <>
       <div className='hero-backdrop' aria-hidden='true' />
@@ -88,7 +87,7 @@ export function HomeHero({
               className='btn btn-primary btn-arrow-group'
               variant='default'
               role='link'
-              render={signInLink}
+              render={<Link to='/sign-in' />}
             >
               {t('Get started')}
               <HugeiconsIcon

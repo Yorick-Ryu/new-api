@@ -43,10 +43,7 @@ import { useDialogState } from '@/hooks/use-dialog'
 import { cn } from '@/lib/utils'
 
 import supportQR from '../assets/support-qr.webp'
-import {
-  CODEX_INSTALLATION_GUIDE_URL,
-  CODEX_INSTALLATION_POSTER_URL,
-} from '../constants'
+import { CODEX_INSTALLATION_GUIDE_URL } from '../constants'
 import { useHomeScrollReveal } from '../hooks/use-home-scroll-reveal'
 import { HomeHero } from './home-hero'
 import { ResearchHub } from './research-hub'
@@ -108,11 +105,51 @@ const commissionLadderBars = [
   { id: 'tier-5', height: 1, opacity: 1 },
 ] as const
 
-export function BeiAPIHome(props: {
+type HomeProps = {
   systemName: string
   logo: string
   footer?: React.ReactNode
-}) {
+}
+
+// The build and first browser render share the same header and page. Once
+// hydrated, only the navigation and footer need live configuration.
+export function StandaloneHome(
+  props: HomeProps & { header?: React.ReactNode }
+) {
+  const { t } = useTranslation()
+  return (
+    <>
+      {props.header ?? (
+        <header
+          id='early-header'
+          className='fixed inset-x-0 top-0 z-50 mx-auto flex h-16 max-w-7xl items-center justify-between px-6 md:px-8'
+        >
+          <a
+            href='/'
+            className='flex items-center gap-2.5 text-sm font-semibold tracking-tight'
+          >
+            <img width='28' height='28' src='/beiapi.svg' alt='' />
+            {props.systemName}
+          </a>
+          <Button
+            size='sm'
+            className='hidden h-8 rounded-lg px-3.5 text-xs font-medium lg:inline-flex'
+            render={<a href='/sign-in' />}
+          >
+            {t('Sign in')}
+          </Button>
+        </header>
+      )}
+      <BeiAPIHome
+        systemName={props.systemName}
+        logo={props.logo}
+        footer={props.footer}
+      />
+    </>
+  )
+}
+
+export function BeiAPIHome(props: HomeProps) {
   const { t } = useTranslation()
   const { Link } = usePublicNavigation()
   const mainRef = useRef<HTMLElement>(null)
@@ -125,18 +162,11 @@ export function BeiAPIHome(props: {
 
   return (
     <div>
-      <link
-        rel='preload'
-        as='image'
-        href={CODEX_INSTALLATION_POSTER_URL}
-        media='(min-width: 901px)'
-      />
       <main className='beiapi-home' id='top' ref={mainRef}>
         <div className='home-scroll-progress' aria-hidden='true' />
         <section className='hero' aria-labelledby='hero-title'>
           <HomeHero
             systemName={props.systemName}
-            signInLink={<Link to='/sign-in' />}
             serviceOpen={modal === 'service'}
             onServiceClick={() => setModal('service')}
             communityOpen={modal === 'community'}

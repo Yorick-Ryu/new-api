@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { PublicLayout } from '@/components/layout'
@@ -30,8 +30,8 @@ import '@/styles/beiapi-home.css'
 import '@/styles/research-hub.css'
 
 import { BeiAPIHome } from './components/beiapi-home'
+import { CODEX_INSTALLATION_POSTER_URL } from './constants'
 import { useHomePageContent } from './hooks'
-import { dismissHomeShell } from './startup'
 
 function CustomHomeFrame({ src }: { src: string }) {
   const { i18n, t } = useTranslation()
@@ -82,37 +82,6 @@ export function Home() {
   const { systemName, logo } = useSystemConfig()
   const { content, isLoaded, isUrl } = useHomePageContent()
 
-  useLayoutEffect(() => {
-    if (!isLoaded) return
-    const shell = document.querySelector('#home-shell')
-    if (!shell) return
-
-    const video = shell.querySelector('video')
-    const dialog = shell.querySelector('dialog')
-    const showPage = () => {
-      // Finish any interaction that began while the route was downloading.
-      if (dialog?.open || (video && !video.paused && !video.ended)) return
-      const hero = document.querySelector<HTMLElement>('#root .hero')
-      hero?.setAttribute('data-prerendered', '')
-      const player = hero?.querySelector('video')
-      if (player && video?.currentTime && !video.ended) {
-        player.currentTime = video.currentTime
-      }
-      const consult = shell.querySelector('.hero-consult-btn[aria-busy=true]')
-      dismissHomeShell()
-      if (consult) {
-        hero?.querySelector<HTMLButtonElement>('.hero-consult-btn')?.click()
-      }
-    }
-    video?.addEventListener('pause', showPage)
-    dialog?.addEventListener('close', showPage)
-    showPage()
-    return () => {
-      video?.removeEventListener('pause', showPage)
-      dialog?.removeEventListener('close', showPage)
-    }
-  }, [isLoaded])
-
   if (!isLoaded) {
     return (
       <PublicLayout showMainContainer={false}>
@@ -162,6 +131,12 @@ export function Home() {
 
   return (
     <PublicLayout showMainContainer={false}>
+      <link
+        rel='preload'
+        as='image'
+        href={CODEX_INSTALLATION_POSTER_URL}
+        media='(min-width: 901px)'
+      />
       <BeiAPIHome
         systemName={systemName}
         logo={logo}

@@ -23,7 +23,7 @@ import { JSDOM } from 'jsdom'
 import { renderToString } from 'react-dom/server'
 import { I18nextProvider } from 'react-i18next'
 
-import { BeiAPIHome } from '../src/features/home/components/beiapi-home'
+import { StandaloneHome } from '../src/features/home/components/beiapi-home'
 import { convertDetectedLanguage } from '../src/i18n/languages'
 import { resolveSiteName } from '../src/lib/constants'
 import {
@@ -74,10 +74,7 @@ const i18n = createInstance()
 await i18n.init({ lng: 'cimode', resources: {}, nsSeparator: false })
 const markup = renderToString(
   <I18nextProvider i18n={i18n}>
-    <>
-      <BeiAPIHome systemName='__site__' logo='' />
-      {null}
-    </>
+    <StandaloneHome systemName='__site__' logo='' />
   </I18nextProvider>
 )
 const shell = new JSDOM(readFileSync('dist/home.html', 'utf8'))
@@ -116,11 +113,6 @@ hint.setAttribute('as', 'image')
 hint.href = poster
 hint.setAttribute('fetchpriority', 'high')
 document.head.querySelector('meta[charset]')?.after(hint)
-root.insertAdjacentHTML(
-  'beforebegin',
-  '<div id="home-header"></div><header id="early-header" class="beiapi-home"><a href="/"><img width="28" height="28" src="/beiapi.svg" alt="">__site__</a><a class="btn btn-primary" href="/sign-in">Sign in</a></header>'
-)
-
 // Only include strings used by the homepage and its shared menus and dialogs.
 const files = [
   'features/home/components/{beiapi-home,home-hero,installation-video,research-hub,service-details}.tsx',
@@ -167,7 +159,7 @@ function localizedNodes(root: Element) {
   }
   return nodes
 }
-const nodes = localizedNodes(document.body)
+const nodes = localizedNodes(root)
 const source = nodes.map((node) => node.nodeValue?.trim() ?? '')
 for (const key of source) keys.add(key)
 for (const [locale, file] of Object.entries(languages)) {
@@ -235,13 +227,15 @@ function activate(
     /* Preferences are optional. */
   }
   const code = detect(lang).split('-')[0]
-  const { resources } = JSON.parse(
-    document.querySelector('#home-data')?.textContent || '{}'
-  )
-  const language = Object.hasOwn(resources, code) ? code : 'en'
-  root.dataset.language = language
-  if (language !== 'zhCN') {
-    const nodes = readNodes(document.body)
+  // Simplified Chinese is already in the HTML. Leave its data for the client
+  // to parse once, with no DOM walk on the common cold-start path.
+  if (code !== 'zhCN') {
+    const { resources } = JSON.parse(
+      document.querySelector('#home-data')?.textContent || '{}'
+    )
+    const language = Object.hasOwn(resources, code) ? code : 'en'
+    root.dataset.language = language
+    const nodes = readNodes(root)
     const dictionary = resources[language].translation
     for (const [index, key] of Object.entries(positions)) {
       nodes[Number(index)].nodeValue = dictionary[key] || key
@@ -267,10 +261,10 @@ function activate(
       ?.removeAttribute('data-home-pending')
     button.dataset.homePending = ''
   }
-  document.body.addEventListener('click', early)
+  root.addEventListener('click', early)
   document.addEventListener(
     'home-ready',
-    () => document.body.removeEventListener('click', early),
+    () => root.removeEventListener('click', early),
     { once: true }
   )
 }

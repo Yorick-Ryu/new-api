@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import i18n from 'i18next'
 import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { hydrateRoot } from 'react-dom/client'
 import { initReactI18next, useTranslation } from 'react-i18next'
 
@@ -16,7 +15,7 @@ import { useAuthStore } from '@/stores/auth-store'
 
 import '@/styles/home.css'
 
-import { BeiAPIHome } from './components/beiapi-home'
+import { StandaloneHome } from './components/beiapi-home'
 import { installHomePrefetch } from './prefetch'
 
 function requiredElement(id: string) {
@@ -25,7 +24,6 @@ function requiredElement(id: string) {
   return element
 }
 const root = requiredElement('#root')
-const header = requiredElement('#home-header')
 const config: {
   assets: string[]
   routes: Record<string, string[]>
@@ -61,7 +59,6 @@ export function HomePage() {
   }, [])
   useEffect(() => {
     if (!ready) return
-    document.querySelector('#early-header')?.remove()
     root.dataset.ready = 'true'
     document.dispatchEvent(new Event('home-ready'))
     const pending = root.querySelector<HTMLButtonElement>('[data-home-pending]')
@@ -69,14 +66,12 @@ export function HomePage() {
     pending?.click()
   }, [ready])
   return (
-    <>
-      <BeiAPIHome
-        systemName={ready ? systemName : resolveSiteName('', i18n.language)}
-        logo={ready ? logo : DEFAULT_LOGO}
-        footer={ready ? <PublicFooter /> : null}
-      />
-      {ready && createPortal(<PublicHeader showDefaultsWhileLoading />, header)}
-    </>
+    <StandaloneHome
+      header={ready ? <PublicHeader showDefaultsWhileLoading /> : null}
+      systemName={ready ? systemName : resolveSiteName('', i18n.language)}
+      logo={ready ? logo : DEFAULT_LOGO}
+      footer={ready ? <PublicFooter /> : null}
+    />
   )
 }
 
