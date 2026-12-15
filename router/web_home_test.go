@@ -38,6 +38,10 @@ func TestNativeHomeEligibility(t *testing.T) {
 		want bool
 	}{
 		{"https://www.beiapi.top/?aff=demo", true},
+		{"https://newapi.tofly.app/", true},
+		{"https://newapi.tofly.app:443/?aff=demo", true},
+		{"https://newapi.tofly.app/plans", false},
+		{"https://api.tofly.app/", false},
 		{"http://127.0.0.1:3001/", true},
 		{"https://www.beiapi.top/sign-in", false},
 		{"https://www.beiapi.top/dashboard/overview", false},

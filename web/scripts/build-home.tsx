@@ -160,6 +160,14 @@ const languages = {
   ja: 'ja',
   vi: 'vi',
 }
+// Only hint the selected language. English is bundled in the entry script.
+const localeScripts: Record<string, string> = {}
+for (const file of readdirSync('dist/static/js/async')) {
+  const match = /^locale-([a-zA-Z]+)\.[\da-f]+\.js$/.exec(file)
+  if (match && Object.hasOwn(languages, match[1])) {
+    localeScripts[match[1]] = `/static/js/async/${file}`
+  }
+}
 const strings: Record<string, Record<string, string>> = {}
 for (const [locale, file] of Object.entries(languages)) {
   const dictionary = JSON.parse(
@@ -231,13 +239,22 @@ function activate(
   root: HTMLElement,
   labels: Record<string, string[]>,
   detect: typeof convertDetectedLanguage,
-  nodes: typeof localizedNodes
+  nodes: typeof localizedNodes,
+  scripts: Record<string, string>
 ) {
   let preferred = navigator.language
   try {
     preferred = localStorage.getItem('i18nextLng') || preferred
   } catch {}
   const lang = detect(preferred).split('-')[0]
+  if (Object.hasOwn(scripts, lang)) {
+    const hint = document.createElement('link')
+    hint.rel = 'preload'
+    hint.as = 'script'
+    hint.fetchPriority = 'low'
+    hint.href = scripts[lang]
+    document.head.append(hint)
+  }
   if (lang !== 'zhCN') {
     const values = Object.hasOwn(labels, lang) ? labels[lang] : labels.en
     nodes(root).forEach((node, i) => {
@@ -276,10 +293,10 @@ const labels = JSON.stringify(translations).replaceAll('<', '\\u003c')
 const setupTheme = `(${applyPreferences.toString()})(${JSON.stringify(themeOptions)},${JSON.stringify(PRESET_DEFAULT_FONT)})`
 const script = `(${activate.toString()})(document.querySelector("#home-shell"),${
   labels
-},${convertDetectedLanguage.toString()},${localizedNodes.toString()})`
+},${convertDetectedLanguage.toString()},${localizedNodes.toString()},${JSON.stringify(localeScripts)})`
 writeFileSync(
   'dist/home-shell.html',
-  `<style id="home-critical">${css}</style><script>${setupTheme}</script>${shell.outerHTML}<script>${
+  `<link rel="preload" as="image" fetchpriority="high" href="/static/image/${poster}"><style id="home-critical">${css}</style><script>${setupTheme}</script>${shell.outerHTML}<script>${
     script
   }</script>`
 )

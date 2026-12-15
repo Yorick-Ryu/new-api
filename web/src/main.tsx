@@ -63,6 +63,10 @@ const router = createRouter({
 
 if (document.querySelector('#home-shell')) {
   startHomeRequests()
+  // Fetch the route alongside setup and translations, without running guards twice.
+  void router.loadRouteChunk(router.routesByPath['/'])?.catch(() => {
+    // Normal navigation owns chunk error handling.
+  })
   const unsubscribe = router.subscribe('onResolved', ({ toLocation }) => {
     if (
       toLocation.pathname !== '/' ||

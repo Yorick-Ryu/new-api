@@ -45,7 +45,7 @@ func useNativeHome(r *http.Request) bool {
 		host = name
 	}
 	switch strings.ToLower(host) {
-	case "www.beiapi.top", "beiapi.top", "www.beiapi.cn", "beiapi.cn", "localhost", "127.0.0.1", "::1":
+	case "www.beiapi.top", "beiapi.top", "www.beiapi.cn", "beiapi.cn", "newapi.tofly.app", "localhost", "127.0.0.1", "::1":
 	default:
 		return false
 	}
