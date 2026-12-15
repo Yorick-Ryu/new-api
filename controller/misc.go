@@ -6,9 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
-	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -142,7 +140,7 @@ func GetStatus(c *gin.Context) {
 		data["api_info"] = console_setting.GetApiInfo()
 	}
 	if cs.AnnouncementsEnabled {
-		data["announcements"], data["has_targeted_popups"] = console_setting.GetAnnouncements()
+		data["announcements"] = console_setting.GetAnnouncements()
 	}
 	if cs.FAQEnabled {
 		data["faq"] = console_setting.GetFAQ()
@@ -397,35 +395,4 @@ func ResetPassword(c *gin.Context) {
 		"data":    password,
 	})
 	return
-}
-
-// ClaimAnnouncementPopup returns at most one delivery for this signed-in account.
-func ClaimAnnouncementPopup(c *gin.Context) {
-	userID := c.GetInt("id")
-	popups := console_setting.TargetedPopups(userID, time.Now())
-	for _, popup := range popups {
-		claimed, err := model.ClaimAnnouncementPopup(userID, popup.ID)
-		if err != nil {
-			common.ApiError(c, err)
-			return
-		}
-		if claimed {
-			common.ApiSuccess(c, popup)
-			return
-		}
-	}
-	common.ApiSuccess(c, nil)
-}
-
-func RecordAnnouncementClick(c *gin.Context) {
-	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
-	if err != nil || id <= 0 || id > 1<<53-1 {
-		common.ApiErrorT(c, "Invalid parameters")
-		return
-	}
-	if err := model.RecordAnnouncementClick(c.GetInt("id"), id); err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	common.ApiSuccess(c, nil)
 }
