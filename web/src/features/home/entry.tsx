@@ -16,7 +16,7 @@ import { useAuthStore } from '@/stores/auth-store'
 import '@/styles/home.css'
 
 import { StandaloneHome } from './components/beiapi-home'
-import { installHomePrefetch } from './prefetch'
+import { installHomePrefetch, type HomeAssets } from './prefetch'
 
 function requiredElement(id: string) {
   const element = document.querySelector<HTMLElement>(id)
@@ -24,9 +24,7 @@ function requiredElement(id: string) {
   return element
 }
 const root = requiredElement('#root')
-const config: {
-  assets: string[]
-  routes: Record<string, string[]>
+const config: HomeAssets & {
   resources: Record<string, { translation: Record<string, string> }>
 } = JSON.parse(requiredElement('#home-data').textContent || '{}')
 const language = root.dataset.language || 'zhCN'
@@ -40,8 +38,6 @@ export function HomePage() {
   const [ready, setReady] = useState(false)
   useEffect(() => {
     setReady(true)
-    void bootstrapAuthentication()
-    const dispose = installHomePrefetch(config.assets, config.routes)
     const unsubscribe = subscribeAuthSessionEvents((event) => {
       const sid = useAuthStore.getState().auth.session?.sid
       if (
@@ -52,10 +48,7 @@ export function HomePage() {
         window.location.reload()
       }
     })
-    return () => {
-      unsubscribe()
-      dispose()
-    }
+    return unsubscribe
   }, [])
   useEffect(() => {
     if (!ready) return
@@ -64,7 +57,15 @@ export function HomePage() {
     const pending = root.querySelector<HTMLButtonElement>('[data-home-pending]')
     pending?.removeAttribute('data-home-pending')
     pending?.click()
-  }, [ready])
+    const destination = bootstrapAuthentication()
+      .then((session) => {
+        if (session.kind === 'authenticated') return '/dashboard' as const
+        if (session.kind === 'anonymous') return '/sign-in' as const
+        return undefined
+      })
+      .catch(() => undefined)
+    return installHomePrefetch(config, i18n, destination)
+  }, [ready, i18n])
   return (
     <StandaloneHome
       header={ready ? <PublicHeader showDefaultsWhileLoading /> : null}
