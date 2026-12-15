@@ -63,6 +63,13 @@ function renderHub() {
   )
 }
 
+test('all task buttons opt out of the default one-pixel press movement', () => {
+  renderHub()
+  for (const task of screen.getAllByRole('button')) {
+    expect(task).not.toHaveClass('active:not-aria-[haspopup]:translate-y-px')
+  }
+})
+
 test('selecting another research task moves the selection and selecting it again clears it', async () => {
   const user = userEvent.setup()
   renderHub()
@@ -102,33 +109,33 @@ test('language changes update the research tasks and default site name without l
     'aria-pressed',
     'true'
   )
-  expect(screen.getByText(/面向长文润色、结构梳理与审稿意见回复/)).toBeVisible()
+  expect(screen.getByRole('paragraph')).toHaveTextContent(
+    '面向长文润色、结构梳理与审稿意见回复'
+  )
 })
 
 test('selecting a research task updates the workflow detail summary and pinned indicator', async () => {
   const user = userEvent.setup()
   renderHub()
-  expect(
-    screen.getByText(
-      'Hover or select a node to inspect each research workflow.'
-    )
-  ).toBeVisible()
+  const idle = 'Hover or select a node to inspect each research workflow.'
+  const pinned = () =>
+    screen.queryByText('Pinned', { selector: '[aria-hidden="false"]' })
+  expect(screen.getByRole('paragraph')).toHaveTextContent(idle)
   const code = screen.getByRole('button', { name: /Code experiments/ })
+  await user.hover(code)
+  expect(screen.getByRole('paragraph')).toHaveTextContent(
+    'Debug experiments, refactor analysis notebooks, and accelerate reproducible research code.'
+  )
+  expect(pinned()).not.toBeInTheDocument()
   await user.click(code)
-  expect(
-    screen.getByText(
-      'Debug experiments, refactor analysis notebooks, and accelerate reproducible research code.'
-    )
-  ).toBeVisible()
-  expect(screen.getByText('Pinned')).toBeVisible()
+  expect(pinned()).toBeVisible()
+  await user.hover(screen.getByRole('button', { name: /Academic writing/ }))
+  expect(screen.getByRole('paragraph')).toHaveTextContent('Polish manuscripts')
+  expect(pinned()).not.toBeInTheDocument()
   await user.click(code)
   await user.click(document.body)
-  expect(screen.queryByText('Pinned')).not.toBeInTheDocument()
-  expect(
-    screen.getByText(
-      'Hover or select a node to inspect each research workflow.'
-    )
-  ).toBeVisible()
+  expect(pinned()).not.toBeInTheDocument()
+  expect(screen.getByRole('paragraph')).toHaveTextContent(idle)
 })
 
 test('a configured brand replaces the default glyph and retains the configured name', () => {

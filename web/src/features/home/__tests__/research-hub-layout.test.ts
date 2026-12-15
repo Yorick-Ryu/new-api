@@ -21,10 +21,11 @@ import { readFileSync } from 'node:fs'
 import postcss from 'postcss'
 import { expect, test } from 'vitest'
 
+const styles = postcss.parse(
+  readFileSync('src/styles/research-hub.css', 'utf8')
+)
+
 test('narrow layouts place the brand between two task rows without changing their reading order', () => {
-  const styles = postcss.parse(
-    readFileSync('src/styles/research-hub.css', 'utf8')
-  )
   const areas: Record<string, string> = {}
   let rows = ''
   styles.walkAtRules('container', (container) => {
@@ -44,4 +45,36 @@ test('narrow layouts place the brand between two task rows without changing thei
   expect(areas['.beiapi-home .research-hub-writing']).toBe('1 / 2')
   expect(areas['.beiapi-home .research-hub-literature']).toBe('3 / 1')
   expect(areas['.beiapi-home .research-hub-code']).toBe('3 / 2')
+})
+
+test('pressing a task keeps its size and position aligned with the wire', () => {
+  const pressed: Record<string, string> = {}
+  styles.walkRules('.beiapi-home .research-hub-node:active', (rule) => {
+    rule.walkDecls((declaration) => {
+      pressed[declaration.prop] = declaration.value
+    })
+  })
+  expect(pressed.transform).toBe('none')
+})
+
+test('all summaries share one grid cell and hidden summaries and badges still reserve space', () => {
+  const cells: Record<string, string> = {}
+  const hidden = new Set<string>()
+  styles.walkRules((rule) => {
+    rule.walkDecls('grid-area', (declaration) => {
+      cells[rule.selector] = declaration.value
+    })
+    rule.walkDecls('visibility', (declaration) => {
+      if (declaration.value === 'hidden') {
+        rule.selectors.forEach((selector) => hidden.add(selector))
+      }
+    })
+  })
+  expect(cells['.beiapi-home .research-hub-detail-body']).toBe('1 / 2')
+  expect(hidden).toContain(
+    ".beiapi-home .research-hub-detail-body[aria-hidden='true']"
+  )
+  expect(hidden).toContain(
+    ".beiapi-home .research-hub-detail-tag[aria-hidden='true']"
+  )
 })

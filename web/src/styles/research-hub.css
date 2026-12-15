@@ -135,11 +135,13 @@ For commercial licensing, please contact support@quantumnous.com
   color: var(--card-foreground);
   white-space: normal;
   text-align: start;
-  transform: none;
   transition:
     border-color 0.2s ease,
     background-color 0.2s ease,
     box-shadow 0.2s ease;
+}
+.beiapi-home .research-hub-node:active {
+  transform: none;
 }
 .beiapi-home .research-hub-node:hover,
 .beiapi-home .research-hub-node.is-active {
@@ -339,8 +341,14 @@ For commercial licensing, please contact support@quantumnous.com
   width: 16px;
   height: 16px;
 }
+/* Let the tallest translated summary, including its badge, size the row. */
 .beiapi-home .research-hub-detail-body {
+  grid-area: 1 / 2;
   min-width: 0;
+}
+.beiapi-home .research-hub-detail-body[aria-hidden='true'],
+.beiapi-home .research-hub-detail-tag[aria-hidden='true'] {
+  visibility: hidden;
 }
 .beiapi-home .research-hub-detail-head {
   display: flex;

@@ -67,6 +67,14 @@ const capabilities = [
   },
 ] as const
 
+const idleDetail = {
+  id: 'idle',
+  labelKey: 'Unified OpenAI & Claude compatible gateway',
+  detailKey: 'Hover or select a node to inspect each research workflow.',
+  icon: SparklesIcon,
+} as const
+const details = [idleDetail, ...capabilities]
+
 type Capability = (typeof capabilities)[number]['id']
 
 export function ResearchHub(props: { systemName: string; logo: string }) {
@@ -78,7 +86,8 @@ export function ResearchHub(props: { systemName: string; logo: string }) {
   const [hovered, setHovered] = useState<Capability | null>(null)
   const [focused, setFocused] = useState<Capability | null>(null)
   const active = hovered ?? focused ?? selected
-  const activeCapability = capabilities.find((item) => item.id === active)
+  const activeDetail =
+    capabilities.find((item) => item.id === active) ?? idleDetail
   const defaultLogo = !logo || logo === DEFAULT_LOGO || logo === '/logo.png'
 
   useEffect(() => {
@@ -178,7 +187,7 @@ export function ResearchHub(props: { systemName: string; logo: string }) {
               key={capability.id}
               variant='outline'
               className={cn(
-                'research-hub-node',
+                'research-hub-node active:not-aria-[haspopup]:translate-none',
                 `research-hub-${capability.id}`,
                 active === capability.id && 'is-active'
               )}
@@ -207,35 +216,34 @@ export function ResearchHub(props: { systemName: string; logo: string }) {
         <div
           className='research-hub-detail'
           aria-live='polite'
-          data-active={activeCapability ? activeCapability.id : 'idle'}
+          data-active={activeDetail.id}
         >
           <span className='research-hub-detail-icon' aria-hidden='true'>
-            <HugeiconsIcon
-              icon={activeCapability ? activeCapability.icon : SparklesIcon}
-              aria-hidden='true'
-            />
+            <HugeiconsIcon icon={activeDetail.icon} aria-hidden='true' />
           </span>
-          <div className='research-hub-detail-body'>
-            <div className='research-hub-detail-head'>
-              <strong className='research-hub-detail-title'>
-                {activeCapability
-                  ? t(activeCapability.labelKey)
-                  : t('Unified OpenAI & Claude compatible gateway')}
-              </strong>
-              {activeCapability && selected === activeCapability.id && (
-                <Badge variant='secondary' className='research-hub-detail-tag'>
-                  {t('Pinned')}
-                </Badge>
-              )}
+          {details.map((detail) => (
+            <div
+              key={detail.id}
+              className='research-hub-detail-body'
+              aria-hidden={activeDetail.id !== detail.id}
+            >
+              <div className='research-hub-detail-head'>
+                <strong className='research-hub-detail-title'>
+                  {t(detail.labelKey)}
+                </strong>
+                {detail.id !== 'idle' && (
+                  <Badge
+                    variant='secondary'
+                    className='research-hub-detail-tag'
+                    aria-hidden={selected !== detail.id || active !== detail.id}
+                  >
+                    {t('Pinned')}
+                  </Badge>
+                )}
+              </div>
+              <p className='research-hub-detail-copy'>{t(detail.detailKey)}</p>
             </div>
-            <p className='research-hub-detail-copy'>
-              {activeCapability
-                ? t(activeCapability.detailKey)
-                : t(
-                    'Hover or select a node to inspect each research workflow.'
-                  )}
-            </p>
-          </div>
+          ))}
         </div>
       </div>
     </div>
