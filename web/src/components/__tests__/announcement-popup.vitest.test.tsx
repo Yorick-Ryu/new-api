@@ -78,7 +78,9 @@ it('automatically displays a published popup and remembers acknowledgement after
   expect(
     screen.getByRole('dialog', { name: 'Important announcement' })
   ).toBeDefined()
-  expect(screen.getByText('Please read this announcement.')).toBeDefined()
+  expect(
+    await screen.findByText('Please read this announcement.')
+  ).toBeDefined()
   const user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: 'I understand' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -157,7 +159,7 @@ it('shows unread popups newest first and allows keyboard dismissal', async () =>
       publishDate: '2020-02-01T00:00:00Z',
     },
   ])
-  expect(screen.getByText('Newer announcement')).toBeDefined()
+  expect(await screen.findByText('Newer announcement')).toBeDefined()
   const user = userEvent.setup()
   await user.keyboard('{Escape}')
   expect(
@@ -249,7 +251,7 @@ it('queues an invitation behind public announcements without storing it in brows
   expect(
     await screen.findByRole('dialog', { name: '🎓 Group benefits' })
   ).toBeDefined()
-  expect(screen.getByText('Exclusive invitation')).toBeDefined()
+  expect(await screen.findByText('Exclusive invitation')).toBeDefined()
   expect(post).toHaveBeenCalledWith('/api/user/self/announcement-popup')
   expect(screen.queryByRole('img')).toBeNull()
   await user.click(

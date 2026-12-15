@@ -16,8 +16,35 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { lazy, Suspense } from 'react'
+
 import { HtmlContent, type HtmlContentVariant } from '@/components/html-content'
-import { Markdown } from '@/components/ui/markdown'
+import { Skeleton } from '@/components/ui/skeleton'
+import { cn } from '@/lib/utils'
+
+// Keep announcements readable even if an async asset is unavailable.
+function PlainText({
+  children,
+  className,
+}: {
+  children: string
+  className?: string
+}) {
+  return (
+    <div className={cn('whitespace-pre-wrap wrap-anywhere', className)}>
+      {children}
+    </div>
+  )
+}
+
+const Markdown = lazy(async () => {
+  try {
+    const renderer = await import('@/components/ui/markdown')
+    return { default: renderer.Markdown }
+  } catch {
+    return { default: PlainText }
+  }
+})
 
 type RichContentMode = 'markdown' | 'html'
 
@@ -40,9 +67,13 @@ export function RichContent(props: RichContentProps) {
     )
   }
 
+  if (!props.content) return null
+
   return (
-    <Markdown breaks={props.breaks} className={props.className}>
-      {props.content}
-    </Markdown>
+    <Suspense fallback={<Skeleton aria-busy='true' className='h-5 w-full' />}>
+      <Markdown breaks={props.breaks} className={props.className}>
+        {props.content}
+      </Markdown>
+    </Suspense>
   )
 }

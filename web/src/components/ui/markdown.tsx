@@ -17,11 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import DOMPurify from 'dompurify'
-import * as katex from 'katex'
-
-import 'katex/dist/katex.min.css'
 import { Marked, Renderer, type MarkedExtension, type Tokens } from 'marked'
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -171,23 +168,6 @@ function escapeHtml(value: string): string {
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;')
-}
-
-function normalizeMathSource(source: string): string {
-  return source
-    .trim()
-    .replace(/^\\\(/, '')
-    .replace(/\\\)$/, '')
-    .replace(/^\\\[/, '')
-    .replace(/\\\]$/, '')
-}
-
-function renderMath(source: string, displayMode: boolean): string {
-  return katex.renderToString(normalizeMathSource(source), {
-    displayMode,
-    output: 'htmlAndMathml',
-    throwOnError: false,
-  })
 }
 
 function replaceEmojiShortcodes(value: string): string {
@@ -604,121 +584,125 @@ function renderSequenceDiagram(source: string): string {
   `
 }
 
-const markdownRenderer = new Renderer()
-const renderDefaultCode = markdownRenderer.code.bind(markdownRenderer)
+type MathRenderer = typeof import('./markdown-math')
 
-markdownRenderer.code = (token: Tokens.Code): string => {
-  const language = token.lang?.toLowerCase()
+function createMarkdownParser(renderMath: MathRenderer['renderMath']) {
+  const markdownRenderer = new Renderer()
+  const renderDefaultCode = markdownRenderer.code.bind(markdownRenderer)
 
-  if (language === 'math' || language === 'katex' || language === 'latex') {
-    return renderMath(token.text, true)
+  markdownRenderer.code = (token: Tokens.Code): string => {
+    const language = token.lang?.toLowerCase()
+
+    if (language === 'math' || language === 'katex' || language === 'latex') {
+      return renderMath(token.text, true)
+    }
+
+    if (language === 'flow') {
+      return renderFlowDiagram(token.text)
+    }
+
+    if (language === 'seq') {
+      return renderSequenceDiagram(token.text)
+    }
+
+    return renderDefaultCode(token)
   }
 
-  if (language === 'flow') {
-    return renderFlowDiagram(token.text)
-  }
+  const markdownExtensions: MarkedExtension[] = [
+    {
+      walkTokens(token) {
+        if (token.type !== 'text') {
+          return
+        }
 
-  if (language === 'seq') {
-    return renderSequenceDiagram(token.text)
-  }
+        token.text = replaceEmojiShortcodes(token.text)
+      },
+      extensions: [
+        {
+          level: 'block',
+          name: 'pageBreak',
+          renderer() {
+            return '<hr class="markdown-page-break">'
+          },
+          start(source: string) {
+            return source.match(/^\[========\]/m)?.index
+          },
+          tokenizer(source: string) {
+            const match = /^\[========\](?:\n|$)/.exec(source)
 
-  return renderDefaultCode(token)
-}
+            if (!match) {
+              return undefined
+            }
 
-const markdownExtensions: MarkedExtension[] = [
-  {
-    walkTokens(token) {
-      if (token.type !== 'text') {
-        return
-      }
+            return {
+              raw: match[0],
+              type: 'pageBreak',
+            }
+          },
+        },
+        {
+          level: 'block',
+          name: 'blockMath',
+          renderer(token) {
+            return renderMath(String(token.text), true)
+          },
+          start(source: string) {
+            return source.match(/^\$\$/m)?.index
+          },
+          tokenizer(source: string) {
+            const match = /^\$\$\n?([\s\S]+?)\n?\$\$(?:\n|$)/.exec(source)
 
-      token.text = replaceEmojiShortcodes(token.text)
+            if (!match) {
+              return undefined
+            }
+
+            return {
+              raw: match[0],
+              text: match[1],
+              type: 'blockMath',
+            }
+          },
+        },
+        {
+          level: 'inline',
+          name: 'inlineMath',
+          renderer(token) {
+            return renderMath(String(token.text), false)
+          },
+          start(source: string) {
+            const index = source.indexOf('$$')
+
+            if (index === -1) {
+              return undefined
+            }
+
+            return index
+          },
+          tokenizer(source: string) {
+            const match = /^\$\$([^\n$]+?)\$\$/.exec(source)
+
+            if (!match) {
+              return undefined
+            }
+
+            return {
+              raw: match[0],
+              text: match[1],
+              type: 'inlineMath',
+            }
+          },
+        },
+      ],
     },
-    extensions: [
-      {
-        level: 'block',
-        name: 'pageBreak',
-        renderer() {
-          return '<hr class="markdown-page-break">'
-        },
-        start(source: string) {
-          return source.match(/^\[========\]/m)?.index
-        },
-        tokenizer(source: string) {
-          const match = /^\[========\](?:\n|$)/.exec(source)
+  ]
 
-          if (!match) {
-            return undefined
-          }
+  const markdownParser = new Marked({
+    ...markdownOptions,
+    renderer: markdownRenderer,
+  })
 
-          return {
-            raw: match[0],
-            type: 'pageBreak',
-          }
-        },
-      },
-      {
-        level: 'block',
-        name: 'blockMath',
-        renderer(token) {
-          return renderMath(String(token.text), true)
-        },
-        start(source: string) {
-          return source.match(/^\$\$/m)?.index
-        },
-        tokenizer(source: string) {
-          const match = /^\$\$\n?([\s\S]+?)\n?\$\$(?:\n|$)/.exec(source)
-
-          if (!match) {
-            return undefined
-          }
-
-          return {
-            raw: match[0],
-            text: match[1],
-            type: 'blockMath',
-          }
-        },
-      },
-      {
-        level: 'inline',
-        name: 'inlineMath',
-        renderer(token) {
-          return renderMath(String(token.text), false)
-        },
-        start(source: string) {
-          const index = source.indexOf('$$')
-
-          if (index === -1) {
-            return undefined
-          }
-
-          return index
-        },
-        tokenizer(source: string) {
-          const match = /^\$\$([^\n$]+?)\$\$/.exec(source)
-
-          if (!match) {
-            return undefined
-          }
-
-          return {
-            raw: match[0],
-            text: match[1],
-            type: 'inlineMath',
-          }
-        },
-      },
-    ],
-  },
-]
-
-const markdownParser = new Marked({
-  ...markdownOptions,
-  renderer: markdownRenderer,
-})
-
-markdownParser.use(...markdownExtensions)
+  return markdownParser.use(...markdownExtensions)
+}
 
 function addExternalLinkAttributes(html: string, baseUrl?: string): string {
   if (typeof window === 'undefined') {
@@ -751,22 +735,53 @@ function addExternalLinkAttributes(html: string, baseUrl?: string): string {
 function renderMarkdown(
   markdown: string,
   breaks = false,
-  baseUrl?: string
-): string {
+  baseUrl?: string,
+  math?: MathRenderer
+) {
+  // Let Marked identify real formulas, ignoring delimiters inside code samples.
+  // On a slow or failed download keep the rest of the document readable.
+  let needsMath = false
+  const markdownParser = createMarkdownParser(
+    math?.renderMath ??
+      ((source, display) => {
+        needsMath = true
+        const text = `<code>${escapeHtml(source)}</code>`
+        return display ? `<pre>${text}</pre>` : text
+      })
+  )
   const parsedHtml = markdownParser.parse(markdown, {
     ...markdownOptions,
     breaks,
   })
   const html = DOMPurify.sanitize(parsedHtml, sanitizeOptions)
 
-  return addExternalLinkAttributes(html, baseUrl)
+  return { html: addExternalLinkAttributes(html, baseUrl), needsMath }
 }
 
+let loadedMath: MathRenderer | undefined
+
 export function Markdown(props: MarkdownProps) {
-  const html = useMemo(
-    () => renderMarkdown(props.children, props.breaks, props.baseUrl),
-    [props.breaks, props.children, props.baseUrl]
+  const [math, setMath] = useState(() => loadedMath)
+  const { html, needsMath } = useMemo(
+    () => renderMarkdown(props.children, props.breaks, props.baseUrl, math),
+    [props.breaks, props.children, props.baseUrl, math]
   )
+
+  useEffect(() => {
+    if (!needsMath) return
+    let active = true
+    void import('./markdown-math')
+      .then((renderer) => {
+        loadedMath = renderer
+        if (active) setMath(renderer)
+      })
+      .catch(() => {
+        // The escaped formula remains visible. A later mount can retry.
+      })
+    return () => {
+      active = false
+    }
+  }, [needsMath])
 
   return (
     <div

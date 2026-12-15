@@ -21,23 +21,42 @@ import { expect, test } from 'vitest'
 
 import { Markdown } from '../markdown'
 
+test('keeps formula examples as code and updates the same document when math is added', async () => {
+  const example = '`$$x+1$$`'
+  const view = render(<Markdown>{example}</Markdown>)
+  expect(view.getByRole('code')).toHaveTextContent('$$x+1$$')
+  expect(view.queryByRole('math', { hidden: true })).toBeNull()
+
+  view.rerender(<Markdown>{'**Result**: $$x+1$$'}</Markdown>)
+  expect(view.getByText('Result').tagName).toBe('STRONG')
+  const math = await view.findByRole('math', { hidden: true })
+  expect(math.querySelector('annotation')?.textContent).toBe('x+1')
+
+  view.rerender(<Markdown>{example}</Markdown>)
+  expect(view.getByRole('code')).toHaveTextContent('$$x+1$$')
+  expect(view.queryByRole('math', { hidden: true })).toBeNull()
+})
+
 test.each([
   ['inline', 'Formula: $$\\frac{1}{2}$$.'],
   ['display', '$$\n\\frac{1}{2}\n$$'],
   ['fenced', '```math\n\\frac{1}{2}\n```'],
-])('preserves MathML and visual output when rendering %s math', (_, source) => {
-  const view = render(<Markdown>{source}</Markdown>)
-  const math = view.getByRole('math', { hidden: true })
+])(
+  'preserves MathML and visual output when rendering %s math',
+  async (_, source) => {
+    const view = render(<Markdown>{source}</Markdown>)
+    const math = await view.findByRole('math', { hidden: true })
 
-  expect(math.querySelector('mfrac')).not.toBeNull()
-  expect(math.querySelector('annotation')).toHaveTextContent('\\frac{1}{2}')
-  expect(view.container.querySelector('.katex-html')).toHaveAttribute(
-    'aria-hidden',
-    'true'
-  )
-})
+    expect(math.querySelector('mfrac')).not.toBeNull()
+    expect(math.querySelector('annotation')).toHaveTextContent('\\frac{1}{2}')
+    expect(view.container.querySelector('.katex-html')).toHaveAttribute(
+      'aria-hidden',
+      'true'
+    )
+  }
+)
 
-test('does not load math resources when trust is inherited from a polluted prototype', () => {
+test('does not load math resources when trust is inherited from a polluted prototype', async () => {
   const originalTrust = Object.getOwnPropertyDescriptor(
     Object.prototype,
     'trust'
@@ -56,6 +75,7 @@ test('does not load math resources when trust is inherited from a polluted proto
       </Markdown>
     )
 
+    await view.findByRole('math', { hidden: true })
     expect(view.container.querySelector('img')).toBeNull()
     expect(view.container).toHaveTextContent('\\includegraphics')
   } finally {
