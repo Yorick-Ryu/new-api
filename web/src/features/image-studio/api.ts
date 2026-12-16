@@ -131,8 +131,12 @@ export async function getImageJobs(): Promise<ImageJob[]> {
       await finishExpiredDelivery(userID, entry)
     }
   }
+  // Once a finished job has its asset IDs, downloads can resume locally
+  // without polling the status endpoint for every slow original.
   const refresh = entries.filter(
-    (entry) => !entry.cached || isImageJobActive(entry.job)
+    (entry) =>
+      isImageJobActive(entry.job) ||
+      (!entry.cached && (!entry.remote || !entry.job.assets.length))
   )
   for (let offset = 0; offset < refresh.length; offset += 100) {
     const batch = refresh.slice(offset, offset + 100)
@@ -167,7 +171,7 @@ export async function getImageJobs(): Promise<ImageJob[]> {
         registered.get(job.id) ?? registered.get(`pending:${job.request_key}`)
       if (!previous) continue
       const expires = job.expires_at > 0 ? job.expires_at : previous.expires_at
-      let entry: HistoryEntry = {
+      const entry: HistoryEntry = {
         user_id: userID,
         id: job.id,
         expires_at: expires,
@@ -190,41 +194,23 @@ export async function getImageJobs(): Promise<ImageJob[]> {
         entry,
         previous.id !== job.id ? previous.id : undefined
       )
-      // Re-read saved metadata so per-image deletions filter late polls from
-      // another tab before any deleted assets can be downloaded again.
-      const saved = (await imageHistory.list(userID)).find(
-        (item) => item.id === entry.id
-      )
-      if (!saved) continue
-      entry = saved
-      if (deliveryExpired(entry)) {
-        await finishExpiredDelivery(userID, entry)
-        continue
-      }
-      if (entry.job.assets.length > 0) {
-        let complete = !isImageJobActive(job)
-        for (const asset of entry.job.assets) {
-          try {
-            await cacheImageAsset(userID, entry, asset.id)
-          } catch {
-            assertCurrentUser(userID)
-            complete = false
-            imageHistory.markStorageFailure(userID, job.id)
-          }
-        }
-        entry.cached =
-          complete && !imageHistory.hasUnpersistedData(userID, entry.id)
-      } else if (!isImageJobActive(job)) {
-        entry.cached = true
-      }
-      await imageHistory.saveJob(entry)
-      if (entry.cached) imageHistory.clearStorageFailure(userID, entry.id)
     }
   }
+  // Re-read after merging remote metadata so deletion markers from other
+  // tabs filter the assets before any new downloads start.
   const jobs = await imageHistory.list(userID)
   assertCurrentUser(userID)
+  const pending = jobs.filter((entry) => !entry.cached && entry.remote)
+  await Promise.all(
+    pending.map((entry) =>
+      deliveryExpired(entry)
+        ? finishExpiredDelivery(userID, entry)
+        : cacheJobPreviews(userID, entry)
+    )
+  )
+  const visible = pending.length ? await imageHistory.list(userID) : jobs
   const result: ImageJob[] = []
-  for (const entry of jobs) {
+  for (const entry of visible) {
     const assets: ImageAsset[] = []
     for (const asset of entry.job.assets) {
       let url = ''
@@ -476,7 +462,67 @@ async function finishExpiredDelivery(
   imageHistory.clearStorageFailure(userID, entry.id)
 }
 
-async function cacheImageAsset(
+async function cacheJobPreviews(
+  userID: number,
+  entry: HistoryEntry
+): Promise<void> {
+  const previews = entry.job.assets.filter(
+    (asset) => asset.kind === 'thumbnail'
+  )
+  const results = await Promise.allSettled(
+    previews.map((asset) => cacheImageAsset(userID, entry, asset.id))
+  )
+  assertCurrentUser(userID)
+  let complete = results.every((result) => result.status === 'fulfilled')
+  if (!complete) imageHistory.markStorageFailure(userID, entry.id)
+
+  // A later poll checks persistence. Background completions only write their
+  // own bytes, never an old job snapshot that could undo new slots or deletions.
+  for (const asset of entry.job.assets) {
+    if (asset.kind !== 'original') continue
+    if (assetRequests.has(`${userID}:${asset.id}`)) {
+      complete = false
+      continue
+    }
+    const saved = await imageHistory.getAsset(userID, asset.id)
+    if (saved && !imageHistory.isAssetVolatile(userID, asset.id)) continue
+    complete = false
+    void cacheImageAsset(userID, entry, asset.id).catch(() => {
+      if (useAuthStore.getState().auth.user?.id === userID) {
+        imageHistory.markStorageFailure(userID, entry.id)
+      }
+    })
+  }
+  assertCurrentUser(userID)
+  if (isImageJobActive(entry.job)) return
+  if (imageHistory.hasUnpersistedData(userID, entry.id)) {
+    await imageHistory.saveJob(entry)
+  }
+  if (complete && !imageHistory.hasUnpersistedData(userID, entry.id)) {
+    await imageHistory.saveJob({ ...entry, cached: true })
+    imageHistory.clearStorageFailure(userID, entry.id)
+  }
+}
+
+const assetRequests = new Map<string, ReturnType<typeof loadImageAsset>>()
+
+function cacheImageAsset(
+  userID: number,
+  entry: HistoryEntry,
+  id: string,
+  download = false
+) {
+  const key = `${userID}:${id}`
+  const pending = assetRequests.get(key)
+  if (pending) return pending
+  const request = loadImageAsset(userID, entry, id, download).finally(() => {
+    assetRequests.delete(key)
+  })
+  assetRequests.set(key, request)
+  return request
+}
+
+async function loadImageAsset(
   userID: number,
   entry: HistoryEntry,
   id: string,

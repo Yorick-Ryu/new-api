@@ -78,7 +78,7 @@ async function signedIn() {
   return { studio, useAuthStore }
 }
 
-function serveGeneration() {
+function serveGeneration(original?: Promise<{ data: Blob }>) {
   http.post.mockResolvedValue({ data: { success: true, data: { id: job.id } } })
   http.get.mockImplementation(async (url: string) => {
     if (url === '/api/image-studio/jobs') {
@@ -92,11 +92,23 @@ function serveGeneration() {
         },
       }
     }
+    if (original && url.endsWith('/original-a/content')) return original
     if (url.startsWith('/api/image-studio/assets/')) {
       return { data: new Blob(['image bytes'], { type: 'image/png' }) }
     }
     throw new Error('Unexpected URL')
   })
+}
+
+function serveSlowOriginal() {
+  let finish!: () => void
+  serveGeneration(
+    new Promise((resolve) => {
+      finish = () =>
+        resolve({ data: new Blob(['original'], { type: 'image/png' }) })
+    })
+  )
+  return finish
 }
 
 describe('local image API history', () => {
@@ -149,6 +161,8 @@ describe('local image API history', () => {
     expect(pending[0].status).toBe('success')
     expect(studio.imageJobsRefetchInterval(pending)).toBe(3000)
     serveGeneration()
+    await studio.getImageJobs()
+    await studio.getImageURL('original-a')
     expect(studio.imageJobsRefetchInterval(await studio.getImageJobs())).toBe(
       false
     )
@@ -158,6 +172,69 @@ describe('local image API history', () => {
     for (const status of ['failed', 'unknown', 'expired']) {
       expect(studio.imageJobsRefetchInterval([{ ...job, status }])).toBe(false)
     }
+  })
+
+  it('returns the thumbnail while a single background download serves polling, preview and save', async () => {
+    const { studio } = await signedIn()
+    const { imageHistory } = await import('../lib/local-history')
+    const finish = serveSlowOriginal()
+    await studio.createImageJob(input, 'request-a')
+    const [preview] = await studio.getImageJobs()
+    expect(preview.assets[1].url).toBe('blob:local-image')
+    expect(preview.pending_delivery).toBe(true)
+    expect(http.get.mock.calls.map(([url]) => url)).toEqual([
+      '/api/image-studio/jobs',
+      '/api/image-studio/assets/thumbnail-a/content',
+      '/api/image-studio/assets/original-a/content',
+    ])
+    const viewing = studio.getImageURL('original-a')
+    const downloading = studio.getImageURL('original-a', true)
+    expect((await studio.getImageJobs())[0].pending_delivery).toBe(true)
+    expect(http.get).toHaveBeenCalledTimes(3)
+    finish()
+    await Promise.all([viewing, downloading])
+    expect((await imageHistory.getAsset(1, 'original-a'))?.blob.size).toBe(8)
+    expect((await studio.getImageJobs())[0].pending_delivery).toBe(false)
+    expect(http.get).toHaveBeenCalledTimes(3)
+  })
+
+  it('delivers the original even when its thumbnail fails and retries just the thumbnail', async () => {
+    const { studio } = await signedIn()
+    serveGeneration()
+    await studio.createImageJob(input, 'request-a')
+    const deliver = http.get.getMockImplementation()
+    if (!deliver) throw new Error('Missing generation response fixture')
+    http.get.mockImplementation((url: string) =>
+      url.endsWith('/thumbnail-a/content')
+        ? Promise.reject(new Error('Thumbnail unavailable'))
+        : deliver(url)
+    )
+    const [preview] = await studio.getImageJobs()
+    expect(preview.assets[1].url).toBe('')
+    expect(await studio.getImageURL('original-a')).toBe('blob:local-image')
+    http.get.mockClear().mockImplementation(deliver)
+    const [recovered] = await studio.getImageJobs()
+    expect(recovered.assets[1].url).toBe('blob:local-image')
+    expect(recovered.pending_delivery).toBe(false)
+    expect(http.get.mock.calls.map(([url]) => url)).toEqual([
+      '/api/image-studio/assets/thumbnail-a/content',
+    ])
+  })
+
+  it('does not cache a late original for a different account', async () => {
+    const { studio, useAuthStore } = await signedIn()
+    const { imageHistory } = await import('../lib/local-history')
+    const finish = serveSlowOriginal()
+    await studio.createImageJob(input, 'request-a')
+    await studio.getImageJobs()
+    const viewing = studio.getImageURL('original-a')
+    await studio.getImageJobs()
+    useAuthStore.getState().auth.setUser({ id: 2, username: 'two', role: 1 })
+    finish()
+    await expect(viewing).rejects.toThrow('Your session has changed')
+    expect(await imageHistory.getAsset(2, 'original-a')).toBeUndefined()
+    expect(await imageHistory.getAsset(1, 'original-a')).toBeUndefined()
+    expect(await studio.getImageJobs()).toEqual([])
   })
 
   it('shows only jobs registered by this browser and downloads through owned asset endpoints', async () => {

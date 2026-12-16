@@ -28,12 +28,13 @@ import { getImageURL, type ImageAsset } from '../api'
 
 export function ImageAssetView(props: {
   asset: ImageAsset
+  previewURL?: string
   cover?: boolean
   className?: string
 }) {
   const { t } = useTranslation()
   const userID = useAuthStore((state) => state.auth.user?.id)
-  const [failed, setFailed] = useState(false)
+  const [failedURLs, setFailedURLs] = useState<string[]>([])
   const image = useQuery({
     queryKey: ['image-studio-asset', userID, props.asset.id],
     queryFn: () => getImageURL(props.asset.id),
@@ -43,21 +44,24 @@ export function ImageAssetView(props: {
     enabled: !props.asset.unavailable,
     meta: { errorToast: false, errorRedirect: false },
   })
-  if (props.asset.unavailable || failed || image.isError) {
+  const src = [image.data, props.previewURL].find(
+    (url) => url && !failedURLs.includes(url)
+  )
+  if (!src && (props.asset.unavailable || image.isError || image.data)) {
     return (
       <span className='text-muted-foreground flex aspect-square w-full items-center justify-center p-4 text-sm whitespace-normal'>
         {t('Image unavailable')}
       </span>
     )
   }
-  if (!image.data) {
+  if (!src) {
     return (
       <Skeleton className='aspect-square w-full motion-reduce:animate-none' />
     )
   }
   return (
     <img
-      src={image.data}
+      src={src}
       alt={t('Generated image')}
       loading='lazy'
       className={cn(
@@ -67,7 +71,7 @@ export function ImageAssetView(props: {
           : 'max-h-[55vh] rounded-lg object-contain',
         props.className
       )}
-      onError={() => setFailed(true)}
+      onError={() => setFailedURLs((urls) => [...urls, src])}
     />
   )
 }
