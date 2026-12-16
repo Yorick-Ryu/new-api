@@ -341,10 +341,9 @@ test('preserved credit offers and support interactions keep the original UI', as
   expect(
     await screen.findByRole('dialog', { name: 'Contact Bei support' })
   ).toBeVisible()
-  expect(screen.getByAltText('Bei support WeChat QR code')).toHaveAttribute(
-    'src',
-    '/beiapi-assets/wechat-community.png'
-  )
+  expect(
+    screen.getByAltText('Bei support WeChat QR code').getAttribute('src')
+  ).toMatch(/support-qr\.webp$/)
   fireEvent.click(screen.getByRole('button', { name: 'Close' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   fireEvent.click(

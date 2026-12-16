@@ -37,6 +37,7 @@ import { useTranslation } from 'react-i18next'
 import { Dialog } from '@/components/dialog'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
+import supportQR from '@/features/home/assets/support-qr.webp'
 import {
   Accordion,
   AccordionItem,
@@ -567,7 +568,7 @@ export function PublicCatalog(props: PlansPresentationProps) {
       >
         <div className='border-border bg-muted/40 rounded-xl border p-3'>
           <img
-            src='/beiapi-assets/wechat-community.png'
+            src={supportQR}
             className='w-full rounded-lg'
             alt={t('Bei support WeChat QR code')}
           />
