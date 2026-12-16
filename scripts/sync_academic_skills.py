@@ -26,10 +26,10 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_RANKINGS_URL = (
-    "https://kael-odin.github.io/awesome-academic-research-skills/data/rankings.json"
+    "https://raw.githubusercontent.com/kael-odin/awesome-academic-research-skills/main/data/rankings.json"
 )
 DEFAULT_HISTORY_URL = (
-    "https://kael-odin.github.io/awesome-academic-research-skills/data/history.js"
+    "https://raw.githubusercontent.com/kael-odin/awesome-academic-research-skills/main/data/history.js"
 )
 DEFAULT_TIMEOUT = 20.0
 USER_AGENT = "beiapi-academic-skills-sync/1.0 (+https://beiapi.cn/skills)"

@@ -18,7 +18,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 )
 
-const academicSkillsSource = "https://kael-odin.github.io/awesome-academic-research-skills/data/"
+const academicSkillsSource = "https://raw.githubusercontent.com/kael-odin/awesome-academic-research-skills/main/data/"
 
 // One immutable snapshot keeps the two documents together across restarts.
 // The task runner owns writes. Readers can continue using the old snapshot.
