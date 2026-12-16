@@ -27,8 +27,27 @@ const entryPaths = new Set([
 ])
 const forwardedHeaders = ['range', 'if-range', 'if-none-match']
 
+// Only these public, versioned paths have immutable bytes across releases.
+const packagePath =
+  /^\/downloads\/(\d+\.\d+\.\d+)\/CodexBei_\1_[A-Za-z0-9._-]+\.(?:dmg|exe|zip|tar\.gz)$/
+
+/**
+ * @param {Response} response
+ * @param {'HIT' | 'MISS'} result
+ */
+function marked(response, result) {
+  const headers = new Headers(response.headers)
+  headers.set('X-CodexBei-Cache', result)
+  return new Response(response.body, { status: response.status, headers })
+}
+
 export default {
-  fetch(request, env) {
+  /**
+   * @param {Request} request
+   * @param {{ RELEASES: Fetcher }} env
+   * @param {ExecutionContext} ctx
+   */
+  async fetch(request, env, ctx) {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return new Response(null, {
         status: 405,
@@ -56,8 +75,58 @@ export default {
       if (value !== null) headers.set(name, value)
     }
 
-    return env.RELEASES.fetch(
-      new Request(url, { method: request.method, headers, redirect: 'manual' })
+    const upstream = new Request(url, {
+      method: request.method,
+      headers,
+      redirect: 'manual',
+    })
+    // Delegate validators and unusual ranges to the existing R2 implementation.
+    const range = headers.get('range')
+    if (
+      request.method !== 'GET' ||
+      !packagePath.test(url.pathname) ||
+      url.search ||
+      headers.has('if-none-match') ||
+      headers.has('if-range') ||
+      (range !== null && !/^bytes=\d+-\d*$/.test(range))
+    ) {
+      return env.RELEASES.fetch(upstream)
+    }
+
+    const cache = caches.default
+    try {
+      const hit = await cache.match(upstream)
+      if (hit && (range ? hit.status === 206 : hit.status === 200)) {
+        return marked(hit, 'HIT')
+      }
+      if (hit?.body) ctx.waitUntil(hit.body.cancel())
+    } catch {
+      // Cache availability must not affect downloads.
+      return env.RELEASES.fetch(upstream)
+    }
+
+    const response = await env.RELEASES.fetch(upstream)
+    const policy = response.headers.get('cache-control') || ''
+    if (
+      range ||
+      response.status !== 200 ||
+      !response.body ||
+      !/\bpublic\b/i.test(policy) ||
+      !/\bimmutable\b/i.test(policy) ||
+      /no-store|no-cache|private/i.test(policy) ||
+      response.headers.has('set-cookie') ||
+      response.headers.has('content-range') ||
+      !response.headers.has('etag') ||
+      !(Number(response.headers.get('content-length')) > 0)
+    ) {
+      return response
+    }
+    const copy = response.clone()
+    ctx.waitUntil(
+      cache.put(upstream, copy).catch(() => {
+        // The original response is still streamed to the client.
+      })
     )
+    return marked(response, 'MISS')
   },
 }
