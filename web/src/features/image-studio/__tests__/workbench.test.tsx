@@ -1656,7 +1656,9 @@ describe('Image workbench', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Generate image' }))
     await waitFor(() =>
       expect(
-        post.mock.calls.filter(([url]) => url === '/api/image-studio/references')
+        post.mock.calls.filter(
+          ([url]) => url === '/api/image-studio/references'
+        )
       ).toHaveLength(2)
     )
     await waitFor(() =>
@@ -2062,7 +2064,9 @@ describe('Image workbench', () => {
     let jobAttempts = 0
     const post = vi.spyOn(api, 'post').mockImplementation(async (url) => {
       if (url === '/api/image-studio/references') {
-        return { data: { success: true, data: { id: 'reuploaded-frozen-ref' } } }
+        return {
+          data: { success: true, data: { id: 'reuploaded-frozen-ref' } },
+        }
       }
       if (url === '/api/image-studio/jobs') {
         jobAttempts += 1
@@ -2485,6 +2489,103 @@ describe('Image workbench', () => {
     )
     expect(await screen.findByText('gpt-image-1')).not.toHaveClass('hidden')
   })
+
+  it('shows the matching thumbnail on the card and in details until the original arrives', async () => {
+    let finish!: (url: string) => void
+    const loading = new Promise<string>((resolve) => {
+      finish = resolve
+    })
+    vi.spyOn(imageAPI, 'getImageURL').mockReturnValue(loading)
+    render(
+      <ImageResult
+        job={{
+          ...job,
+          pending_delivery: true,
+          assets: [
+            { ...job.assets[0], url: '' },
+            { ...job.assets[1], url: 'blob:thumbnail' },
+          ],
+        }}
+        canEdit
+        onReuse={vi.fn()}
+        onReference={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+      { wrapper }
+    )
+    const card = screen.getByRole('article')
+    const cardImage = within(card).getByRole('img')
+    expect(cardImage).toHaveAttribute('src', 'blob:thumbnail')
+    fireEvent.click(within(card).getByRole('button', { name: 'Details' }))
+    const preview = screen.getByRole('region', { name: 'Image Preview' })
+    expect(within(preview).getByRole('img')).toHaveAttribute(
+      'src',
+      'blob:thumbnail'
+    )
+    finish('blob:full-size')
+    await waitFor(() => {
+      expect(within(preview).getByRole('img')).toHaveAttribute(
+        'src',
+        'blob:full-size'
+      )
+      expect(cardImage).toHaveAttribute('src', 'blob:full-size')
+    })
+    fireEvent.error(within(preview).getByRole('img'))
+    expect(within(preview).getByRole('img')).toHaveAttribute(
+      'src',
+      'blob:thumbnail'
+    )
+  })
+
+  it('keeps the correct thumbnail selected when a different original finishes first', async () => {
+    let finishFirst!: (url: string) => void
+    const loadingFirst = new Promise<string>((resolve) => {
+      finishFirst = resolve
+    })
+    vi.spyOn(imageAPI, 'getImageURL').mockImplementation((id) =>
+      id === batchJob.assets[0].id
+        ? loadingFirst
+        : Promise.reject(new Error('Download interrupted'))
+    )
+    render(
+      <ImageResult
+        job={{
+          ...batchJob,
+          assets: [
+            { ...batchJob.assets[0], url: '' },
+            batchJob.assets[3],
+            { ...batchJob.assets[2], url: '' },
+            batchJob.assets[1],
+          ],
+        }}
+        canEdit
+        onReuse={vi.fn()}
+        onReference={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+      { wrapper }
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }))
+    const preview = screen.getByRole('region', { name: 'Image Preview' })
+    const first = screen.getByRole('button', { name: 'View image 1' })
+    fireEvent.click(screen.getByRole('button', { name: 'View image 2' }))
+    expect(within(preview).getByRole('img')).toHaveAttribute(
+      'src',
+      'blob:second-thumbnail'
+    )
+    finishFirst('blob:first-original')
+    await waitFor(() =>
+      expect(within(first).getByRole('img')).toHaveAttribute(
+        'src',
+        'blob:first-original'
+      )
+    )
+    expect(within(preview).getByRole('img')).toHaveAttribute(
+      'src',
+      'blob:second-thumbnail'
+    )
+  })
+
   it('loads the selected original from browser storage before enabling preview', async () => {
     const load = vi
       .spyOn(imageAPI, 'getImageURL')
@@ -3203,23 +3304,21 @@ describe('Image complexity and markup capabilities', () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:source')
     vi.spyOn(toast, 'error').mockReturnValue('error')
     let overlayAttempts = 0
-    const post = vi
-      .spyOn(api, 'post')
-      .mockImplementation(async (url, data) => {
-        if (url === '/api/image-studio/references') {
-          const file = (data as FormData).get('image') as File
-          if (file.name === 'reference.png') {
-            return { data: { success: true, data: { id: 'normalized' } } }
-          }
-          if (file.name === 'markup.png') {
-            if (overlayAttempts++ === 0) {
-              throw new Error('Overlay upload failed')
-            }
-            return { data: { success: true, data: { id: 'overlay' } } }
-          }
+    const post = vi.spyOn(api, 'post').mockImplementation(async (url, data) => {
+      if (url === '/api/image-studio/references') {
+        const file = (data as FormData).get('image') as File
+        if (file.name === 'reference.png') {
+          return { data: { success: true, data: { id: 'normalized' } } }
         }
-        return { data: { success: true, data: { id: 'marked-task' } } }
-      })
+        if (file.name === 'markup.png') {
+          if (overlayAttempts++ === 0) {
+            throw new Error('Overlay upload failed')
+          }
+          return { data: { success: true, data: { id: 'overlay' } } }
+        }
+      }
+      return { data: { success: true, data: { id: 'marked-task' } } }
+    })
     const onCreated = vi.fn()
     render(
       <ImageForm
@@ -3257,7 +3356,9 @@ describe('Image complexity and markup capabilities', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Generate image' }))
     await waitFor(() =>
       expect(
-        post.mock.calls.filter(([url]) => url === '/api/image-studio/references')
+        post.mock.calls.filter(
+          ([url]) => url === '/api/image-studio/references'
+        )
       ).toHaveLength(2)
     )
     await waitFor(() =>

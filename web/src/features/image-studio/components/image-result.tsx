@@ -84,6 +84,11 @@ export function ImageResult(props: ImageResultProps) {
   const provider = resolveModelProvider(job.input.model)
   const modelName = imageModelDisplayName(job.input.model)
   const originals = job.assets.filter((asset) => asset.kind === 'original')
+  const previews = new Map(
+    job.assets
+      .filter((asset) => asset.kind === 'thumbnail' && asset.url)
+      .map((asset) => [asset.id.replace(/-thumbnail$/, '-original'), asset.url])
+  )
   const active = isImageJobActive(job)
   const statusIcons: Record<string, typeof CircleAlert> = {
     failed: CircleAlert,
@@ -205,7 +210,9 @@ export function ImageResult(props: ImageResultProps) {
         >
           {originals[0] ? (
             <ImageAssetView
+              key={originals[0].id}
               asset={originals[0]}
+              previewURL={previews.get(originals[0].id)}
               className='h-auto max-h-none rounded-none'
             />
           ) : (
@@ -336,7 +343,13 @@ export function ImageResult(props: ImageResultProps) {
               aria-label={t('Image Preview')}
               role='region'
             >
-              {current && <ImageAssetView key={current.id} asset={current} />}
+              {current && (
+                <ImageAssetView
+                  key={current.id}
+                  asset={current}
+                  previewURL={previews.get(current.id)}
+                />
+              )}
               {!current && selectedPending && (
                 <div
                   role='status'
@@ -395,7 +408,12 @@ export function ImageResult(props: ImageResultProps) {
                         onClick={() => setSelectedSlotID(item.id)}
                       >
                         {asset ? (
-                          <ImageAssetView key={asset.id} asset={asset} cover />
+                          <ImageAssetView
+                            key={asset.id}
+                            asset={asset}
+                            previewURL={previews.get(asset.id)}
+                            cover
+                          />
                         ) : (
                           <span
                             role={pending ? 'status' : undefined}
