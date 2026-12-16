@@ -95,6 +95,27 @@ func CampusOverview(c *gin.Context) {
 	}
 	common.ApiSuccess(c, result)
 }
+func CampusTopConsumerOffer(c *gin.Context) {
+	status := model.CampusGetTopOffer(c.GetInt("id"))
+	common.ApiSuccess(c, status)
+}
+
+func CampusTopConsumerOfferEvent(c *gin.Context) {
+	var req struct {
+		Action     string `json:"action"`
+		CampaignID string `json:"campaign_id"`
+	}
+	if err := common.DecodeJson(c.Request.Body, &req); err != nil {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	if err := model.CampusRecordTopOfferEvent(c.GetInt("id"), req.Action, req.CampaignID); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, nil)
+}
+
 func CampusJoin(c *gin.Context) {
 	member, err := model.CampusJoin(c.GetInt("id"))
 	if err != nil {

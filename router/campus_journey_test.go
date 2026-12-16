@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -274,6 +275,25 @@ func TestCampusHTTPJourney(t *testing.T) {
 			stranger := j.register(t, "journey-stranger", "")
 			baseline := j.wallet(t, buyer)
 			var couponOrder model.TopUp
+
+			t.Run("top consumer offer is scoped to the signed-in main-site user", func(t *testing.T) {
+				const path = "/api/campus/self/top-consumer-offer"
+				cfgPath := filepath.Join(t.TempDir(), "top-offer.json")
+				require.NoError(t, os.WriteFile(cfgPath, []byte(fmt.Sprintf(`{"enabled":true,"campaign_id":"v1","user_ids":[%d]}`, stranger.id)), 0o600))
+				t.Setenv(model.CampusTopOfferFileEnvKey, cfgPath)
+				var offer model.CampusTopOfferStatus
+				j.api(t, stranger, "GET", "https://beiapi.top"+path, nil, true, &offer)
+				assert.Equal(t, model.CampusTopOfferStatus{Eligible: true, Rank: 1, CampaignID: "v1", Style: model.CampusTopOfferStyle{Theme: "primary"}}, offer)
+				j.api(t, stranger, "POST", "https://beiapi.top"+path+"/event", gin.H{"action": "click", "campaign_id": "v1"}, true, nil)
+				var buyerOffer model.CampusTopOfferStatus
+				j.api(t, buyer, "GET", fmt.Sprintf("%s?user_id=%d", path, stranger.id), nil, true, &buyerOffer)
+				assert.Equal(t, model.CampusTopOfferStatus{}, buyerOffer)
+				assert.Equal(t, http.StatusUnauthorized, j.request(campusClient{}, "GET", path, nil).Code)
+				for _, host := range []string{"novapi.cn", "dianapi.cn"} {
+					assert.Equal(t, http.StatusNotFound, j.request(stranger, "GET", "https://"+host+path, nil).Code)
+					assert.Equal(t, http.StatusNotFound, j.request(stranger, "POST", "https://"+host+path+"/event", gin.H{"action": "view", "campaign_id": "v1"}).Code)
+				}
+			})
 
 			require.True(t, t.Run("registration_binding_and_permission_isolation", func(t *testing.T) {
 				overview := j.overview(t, buyer)

@@ -15,6 +15,8 @@ func registerCampusRoutes(api *gin.RouterGroup) {
 	campus.GET("/invite/:code", middleware.CriticalRateLimit(), controller.CampusInvite)
 	user := campus.Group("/self", middleware.UserAuth(), middleware.SessionCookieOriginGuard())
 	user.GET("", controller.CampusOverview)
+	user.GET("/top-consumer-offer", controller.CampusTopConsumerOffer)
+	user.POST("/top-consumer-offer/event", controller.CampusTopConsumerOfferEvent)
 	user.GET("/records/:kind", controller.CampusList)
 	user.POST("/join", middleware.UserCriticalRateLimit("campus"), controller.CampusJoin)
 	user.POST("/bind", middleware.UserCriticalRateLimit("campus"), controller.CampusBind)

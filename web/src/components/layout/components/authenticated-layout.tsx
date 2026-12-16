@@ -24,6 +24,7 @@ import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { LayoutProvider } from '@/context/layout-provider'
 import { SearchProvider } from '@/context/search-provider'
 import { CampusReminder } from '@/features/campus-partner/reminder'
+import { TopConsumerOfferDialog } from '@/features/campus-partner/top-consumer-offer'
 import { getCookie } from '@/lib/cookies'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
@@ -62,6 +63,7 @@ export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
               )}
             >
               {props.children ?? <AnimatedOutlet />}
+              <TopConsumerOfferDialog />
               <CampusReminder />
             </SidebarInset>
           </div>
