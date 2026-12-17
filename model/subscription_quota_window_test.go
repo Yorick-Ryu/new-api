@@ -8,6 +8,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func quotaWindowConfigJSON(t *testing.T, configs []SubscriptionQuotaWindowConfig) string {
@@ -318,4 +319,92 @@ func TestSubscriptionQuotaWindowSettlementAndRefundAdjustAllCounters(t *testing.
 	require.NoError(t, DB.First(&stored, sub.Id).Error)
 	assert.Zero(t, stored.AmountUsed)
 	assert.Zero(t, getSubscriptionQuotaWindows(t, sub.Id)[0].AmountUsed)
+}
+
+func TestSubscriptionWeeklyScheduleAcrossMonthBoundaries(t *testing.T) {
+	const week = 7 * 86400
+	date := func(value string) int64 {
+		d, err := time.ParseInLocation("2006-01-02", value, time.Local)
+		require.NoError(t, err)
+		return d.Unix()
+	}
+	for _, tc := range []struct {
+		name, opened, monthly, nextMonth string
+		delayDays                        int64
+	}{
+		{"February", "2027-01-31", "2027-02-28", "2027-03-31", 0},
+		{"leap February", "2028-01-31", "2028-02-29", "2028-03-31", 0},
+		{"short month", "2027-03-31", "2027-04-30", "2027-05-31", 0},
+		{"delayed maintenance", "2027-07-01", "2027-08-01", "2027-09-01", 16},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			truncateTables(t)
+			plan := &SubscriptionPlan{Title: "Weekly", QuotaResetPeriod: SubscriptionResetCustom, QuotaResetCustomSeconds: week}
+			require.NoError(t, DB.Create(plan).Error)
+			start, month := date(tc.opened), date(tc.monthly)
+			sub := &UserSubscription{
+				UserId: 101, PlanId: plan.Id, Status: "active", StartTime: start, EndTime: date(tc.nextMonth) + week,
+				AmountTotal: 125, AmountUsed: 80, LastResetTime: start + 3*week, NextResetTime: start + 4*week,
+			}
+			require.NoError(t, DB.Create(sub).Error)
+			window := &UserSubscriptionQuotaWindow{
+				UserSubscriptionId: sub.Id, WindowKey: "month", PeriodUnit: SubscriptionQuotaPeriodMonth,
+				PeriodValue: 1, WindowStart: start, NextResetTime: month, AmountTotal: 500, AmountUsed: 400,
+			}
+			require.NoError(t, DB.Create(window).Error)
+			now := month + tc.delayDays*86400
+			require.NoError(t, DB.Transaction(func(tx *gorm.DB) error {
+				_, _, err := resetDueSubscriptionQuotasTx(tx, sub, plan, now)
+				return err
+			}))
+			stored := getSubscriptionResetSub(t, sub.Id)
+			assert.Zero(t, stored.AmountUsed)
+			assert.Equal(t, month+tc.delayDays/7*week, stored.LastResetTime)
+			assert.Equal(t, stored.LastResetTime+week, stored.NextResetTime)
+			current := getSubscriptionQuotaWindows(t, sub.Id)[0]
+			assert.Zero(t, current.AmountUsed)
+			assert.Equal(t, month, current.WindowStart)
+			assert.Equal(t, date(tc.nextMonth), current.NextResetTime)
+		})
+	}
+}
+
+func TestSubscriptionIndependentRefillsPreserveOtherUsage(t *testing.T) {
+	for _, tc := range []struct {
+		name                   string
+		seconds                int64
+		monthDue               bool
+		wantPrimary, wantMonth int64
+	}{
+		{"weekly only", 7 * 86400, false, 0, 300},
+		{"legacy five hour", 5 * 3600, true, 80, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			truncateTables(t)
+			plan := &SubscriptionPlan{Title: "Independent", QuotaResetPeriod: SubscriptionResetCustom, QuotaResetCustomSeconds: tc.seconds}
+			require.NoError(t, DB.Create(plan).Error)
+			now := time.Date(2027, time.June, 15, 12, 0, 0, 0, time.Local)
+			start := now.AddDate(0, 0, -7)
+			if tc.monthDue {
+				start = now.AddDate(0, -1, 0)
+			}
+			last := start.Unix() + (now.Unix()-start.Unix()-1)/tc.seconds*tc.seconds
+			sub := &UserSubscription{
+				UserId: 102, PlanId: plan.Id, Status: "active", StartTime: start.Unix(), EndTime: now.AddDate(0, 2, 0).Unix(),
+				AmountTotal: 125, AmountUsed: 80, LastResetTime: last, NextResetTime: last + tc.seconds,
+			}
+			require.NoError(t, DB.Create(sub).Error)
+			window := &UserSubscriptionQuotaWindow{
+				UserSubscriptionId: sub.Id, WindowKey: "monthly", PeriodUnit: SubscriptionQuotaPeriodMonth,
+				PeriodValue: 1, WindowStart: start.Unix(), NextResetTime: start.AddDate(0, 1, 0).Unix(), AmountTotal: 500, AmountUsed: 300,
+			}
+			require.NoError(t, DB.Create(window).Error)
+			require.NoError(t, DB.Transaction(func(tx *gorm.DB) error {
+				_, _, err := resetDueSubscriptionQuotasTx(tx, sub, plan, now.Unix())
+				return err
+			}))
+			assert.Equal(t, tc.wantPrimary, getSubscriptionResetSub(t, sub.Id).AmountUsed)
+			assert.Equal(t, tc.wantMonth, getSubscriptionQuotaWindows(t, sub.Id)[0].AmountUsed)
+		})
+	}
 }

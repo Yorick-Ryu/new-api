@@ -86,7 +86,8 @@ func TestAdminRenewalMonthsBoundsAndPlanDurationPreserved(t *testing.T) {
 	assert.Equal(t, 30, unchanged.DurationValue)
 }
 
-func TestAdminManualRenewalDatabaseMatrix(t *testing.T) {
+func runSubscriptionDatabaseMatrix(t *testing.T, run func(*testing.T, *gorm.DB)) {
+	t.Helper()
 	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
 		t.Run(dialect, func(t *testing.T) {
 			var driver gorm.Dialector
@@ -117,39 +118,49 @@ func TestAdminManualRenewalDatabaseMatrix(t *testing.T) {
 			t.Logf("%s version: %s", dialect, version)
 			sqlDB, err := db.DB()
 			require.NoError(t, err)
-			sqlDB.SetMaxOpenConns(1)
+			if dialect == "sqlite" {
+				sqlDB.SetMaxOpenConns(1)
+			}
+			require.NoError(t, PurgeSubscriptionPlanCache())
 			previousDB, previousType := DB, common.MainDatabaseType()
 			DB = db
 			common.SetMainDatabaseType(common.DatabaseType(dialect))
 			initCol()
 			t.Cleanup(func() {
+				assert.NoError(t, PurgeSubscriptionPlanCache())
 				DB = previousDB
 				common.SetMainDatabaseType(previousType)
 				initCol()
 				_ = sqlDB.Close()
 			})
 			require.NoError(t, db.AutoMigrate(&User{}, &SubscriptionPlan{}, &UserSubscription{}, &UserSubscriptionQuotaWindow{}, &SubscriptionOrder{}))
-			user := User{Username: "matrix-renewal", AffCode: "matrix-renewal", Quota: 1000, Group: "default", Status: common.UserStatusEnabled}
-			require.NoError(t, db.Create(&user).Error)
-			plan := &SubscriptionPlan{Title: "Matrix", DurationUnit: SubscriptionDurationDay, DurationValue: 1, TotalAmount: 100, Enabled: true}
-			require.NoError(t, db.Create(plan).Error)
-			sub, err := CreateUserSubscriptionFromPlanTx(db, user.Id, plan, "admin")
-			require.NoError(t, err)
-			renewed, err := AdminRenewUserSubscription(user.Id, sub.Id, 1)
-			require.NoError(t, err)
-			assert.Equal(t, time.Unix(sub.EndTime, 0).AddDate(0, 1, 0).Unix(), renewed.EndTime)
-			var persisted UserSubscription
-			require.NoError(t, db.First(&persisted, sub.Id).Error)
-			assert.Equal(t, renewed.EndTime, persisted.EndTime)
-			var orders int64
-			require.NoError(t, db.Model(&SubscriptionOrder{}).Count(&orders).Error)
-			assert.Zero(t, orders)
-			require.NoError(t, db.Unscoped().Where("user_subscription_id = ?", sub.Id).Delete(&UserSubscriptionQuotaWindow{}).Error)
-			require.NoError(t, db.Unscoped().Where("user_id = ?", user.Id).Delete(&UserSubscription{}).Error)
-			require.NoError(t, db.Unscoped().Delete(plan).Error)
-			require.NoError(t, db.Unscoped().Delete(&user).Error)
+			run(t, db)
 		})
 	}
+}
+
+func TestAdminManualRenewalDatabaseMatrix(t *testing.T) {
+	runSubscriptionDatabaseMatrix(t, func(t *testing.T, db *gorm.DB) {
+		user := User{Username: "matrix-renewal", AffCode: "matrix-renewal", Quota: 1000, Group: "default", Status: common.UserStatusEnabled}
+		require.NoError(t, db.Create(&user).Error)
+		plan := &SubscriptionPlan{Title: "Matrix", DurationUnit: SubscriptionDurationDay, DurationValue: 1, TotalAmount: 100, Enabled: true}
+		require.NoError(t, db.Create(plan).Error)
+		sub, err := CreateUserSubscriptionFromPlanTx(db, user.Id, plan, "admin")
+		require.NoError(t, err)
+		renewed, err := AdminRenewUserSubscription(user.Id, sub.Id, 1)
+		require.NoError(t, err)
+		assert.Equal(t, time.Unix(sub.EndTime, 0).AddDate(0, 1, 0).Unix(), renewed.EndTime)
+		var persisted UserSubscription
+		require.NoError(t, db.First(&persisted, sub.Id).Error)
+		assert.Equal(t, renewed.EndTime, persisted.EndTime)
+		var orders int64
+		require.NoError(t, db.Model(&SubscriptionOrder{}).Count(&orders).Error)
+		assert.Zero(t, orders)
+		require.NoError(t, db.Unscoped().Where("user_subscription_id = ?", sub.Id).Delete(&UserSubscriptionQuotaWindow{}).Error)
+		require.NoError(t, db.Unscoped().Where("user_id = ?", user.Id).Delete(&UserSubscription{}).Error)
+		require.NoError(t, db.Unscoped().Delete(plan).Error)
+		require.NoError(t, db.Unscoped().Delete(&user).Error)
+	})
 }
 
 func TestSubscriptionRenewalBalancePreservesUsageAndBypassesOnlyRenewalLimit(t *testing.T) {
@@ -445,4 +456,104 @@ func TestSubscriptionRenewalSQLiteMigrationDefaultsOffAndPreservesSettings(t *te
 	}
 	assert.Equal(t, "Existing plan", plan.Title)
 	assert.Equal(t, float64(2), plan.PriceAmount)
+}
+
+func TestSubscriptionMonthlyRefillDatabaseMatrix(t *testing.T) {
+	runSubscriptionDatabaseMatrix(t, func(t *testing.T, db *gorm.DB) {
+		require.NoError(t, db.AutoMigrate(&SubscriptionPreConsumeRecord{}))
+		user := User{Username: "matrix-refill", AffCode: "matrix-refill", Group: "default", Status: common.UserStatusEnabled}
+		require.NoError(t, db.Create(&user).Error)
+		t.Cleanup(func() { assert.NoError(t, db.Unscoped().Delete(&user).Error) })
+		plan := &SubscriptionPlan{
+			Title: "Weekly", DurationUnit: SubscriptionDurationMonth, DurationValue: 1,
+			TotalAmount: 125, QuotaResetPeriod: SubscriptionResetCustom, QuotaResetCustomSeconds: 7 * 86400,
+			QuotaWindows: quotaWindowConfigJSON(t, []SubscriptionQuotaWindowConfig{
+				{Key: "month", Name: "Monthly", PeriodUnit: SubscriptionQuotaPeriodMonth, PeriodValue: 1, AmountTotal: 500},
+			}),
+		}
+		require.NoError(t, db.Create(plan).Error)
+		t.Cleanup(func() {
+			assert.NoError(t, db.Delete(plan).Error)
+		})
+		sub, err := CreateUserSubscriptionFromPlanTx(db, user.Id, plan, "test")
+		require.NoError(t, err)
+		t.Cleanup(func() {
+			assert.NoError(t, db.Where("user_subscription_id = ?", sub.Id).Delete(&SubscriptionPreConsumeRecord{}).Error)
+			assert.NoError(t, db.Where("user_subscription_id = ?", sub.Id).Delete(&UserSubscriptionQuotaWindow{}).Error)
+			assert.NoError(t, db.Delete(sub).Error)
+		})
+		// A renewal restores the previously suppressed week, but the next
+		// actual refill is the earlier month boundary. Reading it is passive.
+		now := GetDBTimestamp()
+		end := now + 86400
+		require.NoError(t, db.Model(sub).Updates(map[string]any{
+			"start_time": end - 30*86400, "end_time": end, "amount_used": 125,
+			"last_reset_time": end - 2*86400, "next_reset_time": 0,
+		}).Error)
+		window := getSubscriptionQuotaWindows(t, sub.Id)[0]
+		require.NoError(t, db.Model(&window).Updates(map[string]any{
+			"window_start": end - 30*86400, "next_reset_time": end, "amount_used": 412,
+		}).Error)
+		summaries, err := GetAllActiveUserSubscriptions(user.Id)
+		require.NoError(t, err)
+		require.Len(t, summaries, 1)
+		assert.Zero(t, summaries[0].Subscription.NextResetTime)
+		_, err = AdminRenewUserSubscription(user.Id, sub.Id, 2)
+		require.NoError(t, err)
+		summaries, err = GetAllActiveUserSubscriptions(user.Id)
+		require.NoError(t, err)
+		require.Len(t, summaries, 1)
+		assert.Equal(t, end, summaries[0].Subscription.NextResetTime)
+		assert.EqualValues(t, 125, summaries[0].Subscription.AmountUsed)
+		assert.EqualValues(t, 412, summaries[0].QuotaWindows[0].AmountUsed)
+		assert.Equal(t, end+5*86400, getSubscriptionResetSub(t, sub.Id).NextResetTime)
+		_, err = PreConsumeUserSubscription("before-refill", user.Id, "test", "", 0, 1)
+		require.ErrorContains(t, err, "insufficient")
+
+		// Simulate a month boundary an hour ago with the old week exhausted.
+		boundary := time.Unix(now-3600, 0)
+		start := time.Date(boundary.Year()-1, time.January, boundary.Day(), boundary.Hour(), boundary.Minute(), boundary.Second(), 0, time.Local)
+		makeDue := func() {
+			require.NoError(t, db.Model(sub).Updates(map[string]any{
+				"start_time": start.Unix(), "last_reset_time": boundary.Unix() - 2*86400,
+				"next_reset_time": boundary.Unix() + 5*86400, "amount_used": 125,
+			}).Error)
+			require.NoError(t, db.Model(&window).Updates(map[string]any{
+				"window_start": addMonthsClamped(boundary, -1).Unix(), "next_reset_time": boundary.Unix(), "amount_used": 500,
+			}).Error)
+		}
+		makeDue()
+		errs := make(chan error, 2)
+		for _, id := range []string{"refill-a", "refill-b"} {
+			go func() {
+				_, err := PreConsumeUserSubscription(id, user.Id, "test", "", 0, 11)
+				errs <- err
+			}()
+		}
+		for range 2 {
+			assert.NoError(t, <-errs)
+		}
+		_, err = PreConsumeUserSubscription("refill-a", user.Id, "test", "", 0, 11)
+		require.NoError(t, err)
+		n, err := ResetDueSubscriptions(10)
+		require.NoError(t, err)
+		assert.Zero(t, n)
+		stored := getSubscriptionResetSub(t, sub.Id)
+		assert.EqualValues(t, 22, stored.AmountUsed)
+		assert.Equal(t, boundary.Unix(), stored.LastResetTime)
+		assert.Equal(t, boundary.Unix()+7*86400, stored.NextResetTime)
+		current := getSubscriptionQuotaWindows(t, sub.Id)[0]
+		assert.EqualValues(t, 22, current.AmountUsed)
+		assert.Equal(t, boundary.Unix(), current.WindowStart)
+		assert.Equal(t, addMonthsClamped(boundary, 1).Unix(), current.NextResetTime)
+
+		makeDue()
+		n, err = ResetDueSubscriptions(10)
+		require.NoError(t, err)
+		assert.Equal(t, 1, n)
+		stored = getSubscriptionResetSub(t, sub.Id)
+		assert.Zero(t, stored.AmountUsed)
+		assert.Equal(t, boundary.Unix()+7*86400, stored.NextResetTime)
+		assert.Zero(t, getSubscriptionQuotaWindows(t, sub.Id)[0].AmountUsed)
+	})
 }

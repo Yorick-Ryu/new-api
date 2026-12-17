@@ -287,12 +287,23 @@ func findSubscriptionQuotaWindowsForUpdateTx(tx *gorm.DB, sub *UserSubscription)
 	return windows, nil
 }
 
-func loadSubscriptionQuotaWindowsForUpdateTx(tx *gorm.DB, sub *UserSubscription, now int64) ([]UserSubscriptionQuotaWindow, bool, error) {
+func (p *SubscriptionPlan) resetsEverySevenDays() bool {
+	return NormalizeResetPeriod(p.QuotaResetPeriod) == SubscriptionResetCustom && p.QuotaResetCustomSeconds == 7*24*3600
+}
+
+func (w *UserSubscriptionQuotaWindow) isMonthly() bool {
+	return w.PeriodUnit == SubscriptionQuotaPeriodMonth && w.PeriodValue == 1
+}
+
+// Both maintenance and pre-consumption hold the subscription lock before taking
+// window locks. Only a due monthly snapshot starts a new seven-day cycle.
+func resetDueSubscriptionQuotasTx(tx *gorm.DB, sub *UserSubscription, plan *SubscriptionPlan, now int64) ([]UserSubscriptionQuotaWindow, bool, error) {
 	windows, err := findSubscriptionQuotaWindowsForUpdateTx(tx, sub)
 	if err != nil {
 		return nil, false, err
 	}
-	changed := false
+	changed := sub.NextResetTime > 0 && sub.NextResetTime <= now
+	var monthStart int64
 	for i := range windows {
 		window := &windows[i]
 		if window.NextResetTime <= 0 || window.NextResetTime > now {
@@ -304,6 +315,9 @@ func loadSubscriptionQuotaWindowsForUpdateTx(tx *gorm.DB, sub *UserSubscription,
 		if err != nil {
 			return nil, false, err
 		}
+		if window.isMonthly() && plan.resetsEverySevenDays() {
+			monthStart = windowStart
+		}
 		window.AmountUsed = 0
 		window.WindowStart = windowStart
 		window.NextResetTime = nextReset
@@ -311,6 +325,22 @@ func loadSubscriptionQuotaWindowsForUpdateTx(tx *gorm.DB, sub *UserSubscription,
 			return nil, false, err
 		}
 		changed = true
+	}
+	if monthStart > 0 {
+		// A delayed job can miss several weeks. Anchor to the actual month
+		// boundary and advance to the week containing now.
+		start, next, err := calcSubscriptionQuotaWindow(monthStart, now, sub.EndTime, SubscriptionQuotaPeriodWeek, 1)
+		if err != nil {
+			return nil, false, err
+		}
+		sub.AmountUsed = 0
+		sub.LastResetTime = start
+		sub.NextResetTime = next
+		if err := tx.Save(sub).Error; err != nil {
+			return nil, false, err
+		}
+	} else if err := maybeResetUserSubscriptionWithPlanTx(tx, sub, plan, now); err != nil {
+		return nil, false, err
 	}
 	return windows, changed, nil
 }

@@ -1021,6 +1021,21 @@ func buildSubscriptionSummaries(subs []UserSubscription) ([]SubscriptionSummary,
 	result := make([]SubscriptionSummary, 0, len(subs))
 	for _, sub := range subs {
 		subCopy := sub
+		// Report the earlier refill without moving the stored weekly anchor.
+		// A month ending at expiry only refills if the subscription is renewed.
+		for _, w := range windowsBySubscription[sub.Id] {
+			if sub.Status != "active" || !w.isMonthly() || w.NextResetTime <= 0 || w.NextResetTime >= sub.EndTime ||
+				(subCopy.NextResetTime > 0 && subCopy.NextResetTime <= w.NextResetTime) {
+				continue
+			}
+			plan, err := GetSubscriptionPlanById(sub.PlanId)
+			if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil, err
+			}
+			if plan != nil && plan.resetsEverySevenDays() {
+				subCopy.NextResetTime = w.NextResetTime
+			}
+		}
 		result = append(result, SubscriptionSummary{
 			Subscription: &subCopy,
 			QuotaWindows: windowsBySubscription[sub.Id],
@@ -1552,7 +1567,9 @@ func PreConsumeUserSubscription(requestId string, userId int, modelName string, 
 				continue
 			}
 			eligible = true
-			if err := maybeResetUserSubscriptionWithPlanTx(tx, &sub, plan, now); err != nil {
+			// The monthly refill can unlock an exhausted primary quota.
+			quotaWindows, _, err := resetDueSubscriptionQuotasTx(tx, &sub, plan, now)
+			if err != nil {
 				return err
 			}
 			multipliers, err := ParseSubscriptionModelMultipliers(plan.ModelMultipliers)
@@ -1580,10 +1597,6 @@ func PreConsumeUserSubscription(requestId string, userId int, modelName string, 
 				if remain < charge {
 					continue
 				}
-			}
-			quotaWindows, _, err := loadSubscriptionQuotaWindowsForUpdateTx(tx, &sub, now)
-			if err != nil {
-				return err
 			}
 			if err := checkSubscriptionQuotaWindows(quotaWindows, charge); err != nil {
 				if errors.Is(err, ErrSubscriptionQuotaWindowExceeded) {
@@ -1685,8 +1698,8 @@ func ResetDueSubscriptions(limit int) (int, error) {
 		Select("user_subscription_id").
 		Where("next_reset_time > 0 AND next_reset_time <= ?", now)
 	if err := DB.Where(
-		"status = ? AND ((next_reset_time > 0 AND next_reset_time <= ?) OR id IN (?))",
-		"active", now, dueWindowSubscriptions,
+		"status = ? AND end_time > ? AND ((next_reset_time > 0 AND next_reset_time <= ?) OR id IN (?))",
+		"active", now, now, dueWindowSubscriptions,
 	).
 		Order("id asc").
 		Limit(limit).
@@ -1706,21 +1719,15 @@ func ResetDueSubscriptions(limit int) (int, error) {
 		err = DB.Transaction(func(tx *gorm.DB) error {
 			var locked UserSubscription
 			if err := lockForUpdate(tx).
-				Where("id = ? AND status = ?", subCopy.Id, "active").
+				Where("id = ? AND status = ? AND end_time > ?", subCopy.Id, "active", now).
 				First(&locked).Error; err != nil {
 				return nil
 			}
-			primaryDue := locked.NextResetTime > 0 && locked.NextResetTime <= now
-			if primaryDue {
-				if err := maybeResetUserSubscriptionWithPlanTx(tx, &locked, plan, now); err != nil {
-					return err
-				}
-			}
-			_, quotaWindowReset, err := loadSubscriptionQuotaWindowsForUpdateTx(tx, &locked, now)
+			_, changed, err := resetDueSubscriptionQuotasTx(tx, &locked, plan, now)
 			if err != nil {
 				return err
 			}
-			if primaryDue || quotaWindowReset {
+			if changed {
 				resetCount++
 			}
 			return nil
