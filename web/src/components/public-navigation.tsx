@@ -25,6 +25,7 @@ import {
 
 type LinkProps = Omit<ComponentProps<'a'>, 'href'> & {
   to: string
+  hash?: string
   disabled?: boolean
 }
 
@@ -33,11 +34,12 @@ export const publicNavigationContext = createContext<{
   Link: ComponentType<LinkProps>
   go: (href: string, replace?: boolean) => void
 }>({
-  Link({ to, disabled, ...props }: LinkProps) {
+  Link({ to, hash, disabled, ...props }: LinkProps) {
+    const href = hash ? `${to}#${hash}` : to
     return (
       <a
         {...props}
-        href={disabled ? undefined : to}
+        href={disabled ? undefined : href}
         aria-disabled={disabled || undefined}
       />
     )

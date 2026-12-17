@@ -9,4 +9,5 @@ docs
 .gocache
 /web/node_modules
 /web/dist
+/web/build/static-home
 !THIRD-PARTY-LICENSES.md

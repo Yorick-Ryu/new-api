@@ -762,7 +762,7 @@ export function BeiAPIHome(props: HomeProps) {
                       className='btn btn-outline'
                       variant='outline'
                       role='link'
-                      render={<a href='/campus-partner#campus-rules' />}
+                      render={<Link to='/campus-partner' hash='campus-rules' />}
                     >
                       {t('Read the full rules')}
                     </Button>

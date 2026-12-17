@@ -23,6 +23,7 @@
   "include": [
     "rsbuild.config.ts",
     "rsbuild.home.config.ts",
+    "rsbuild.static-home.config.ts",
     "vitest.config.ts",
     "scripts/oxlint/__tests__/*.test.ts"
   ]

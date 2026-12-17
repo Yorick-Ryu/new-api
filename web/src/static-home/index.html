@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#fff" />
+    <meta
+      name="description"
+      content="小北科研API，面向科研工作者的 AI 工具与接入服务。"
+    />
+    <title>小北科研API</title>
+    <script>
+      let theme
+      try {
+        theme = localStorage.getItem('newapi:theme:v1:mode')
+      } catch {}
+      if (theme !== 'dark' && theme !== 'light') {
+        theme = matchMedia('(prefers-color-scheme: dark)').matches
+          ? 'dark'
+          : 'light'
+      }
+      document.documentElement.classList.add(theme)
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

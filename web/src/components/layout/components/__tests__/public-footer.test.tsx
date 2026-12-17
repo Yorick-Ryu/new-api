@@ -70,9 +70,11 @@ test('public pages share the configured brand, legal links and keyboard-accessib
   renderFooter()
   const footer = await screen.findByRole('contentinfo')
   expect(within(footer).getByText('Research Lab')).toBeVisible()
-  expect(
-    within(footer).getByText(`© ${new Date().getFullYear()} Research Lab`)
-  ).toBeVisible()
+  const year = within(footer).getByText(String(new Date().getFullYear()))
+  expect(year).toBeVisible()
+  expect(year.parentElement).toHaveTextContent(
+    `© ${new Date().getFullYear()} Research Lab`
+  )
   expect(
     within(footer).getByRole('link', { name: 'User Agreement' })
   ).toHaveAttribute('href', '/user-agreement')

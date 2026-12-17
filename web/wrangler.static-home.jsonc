@@ -1,0 +1,16 @@
+{
+  "name": "xiaobeiapi-homepage",
+  "main": "src/static-home/media-worker.js",
+  "compatibility_date": "2026-12-11",
+  "workers_dev": true,
+  "routes": [{ "pattern": "xiaobeiapi.com", "custom_domain": true }],
+  "r2_buckets": [
+    { "binding": "HOMEPAGE_MEDIA", "bucket_name": "beiapi-docs-assets" },
+  ],
+  "assets": {
+    "directory": "./build/static-home/client",
+    "binding": "ASSETS",
+    "run_worker_first": ["/beiapi-home/assets/*"],
+    "not_found_handling": "404-page",
+  },
+}

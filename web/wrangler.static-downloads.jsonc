@@ -1,0 +1,13 @@
+{
+  "name": "xiaobeiapi-downloads",
+  "main": "src/static-home/downloads-worker.js",
+  "compatibility_date": "2026-12-11",
+  "workers_dev": false,
+  "preview_urls": false,
+  // 下载域名使用独立的 DNS-only CNAME 指向 saas.geo.xiaobeiapi.com，保留国内优选分流。
+  // 请勿切回 Worker 自定义域名。更具体的 /config/* 和 /updates/* 路由由 codexbei-config 管理。
+  "routes": [
+    { "pattern": "codexbei.xiaobeiapi.com/*", "zone_name": "xiaobeiapi.com" },
+  ],
+  "services": [{ "binding": "RELEASES", "service": "codexbei-config" }],
+}
