@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
@@ -76,4 +78,54 @@ func IOCopyBytesGracefully(c *gin.Context, src *http.Response, data []byte) {
 		logger.LogError(c, common.LogText("failed to copy response body: %s", err.Error()))
 	}
 	c.Writer.Flush()
+}
+
+// NegotiateResponseEncoding selects among the available content codings, in
+// server preference order for equal weights. An empty result means identity.
+// Return false if the client explicitly ruled out every representation.
+func NegotiateResponseEncoding(headers []string, available ...string) (string, bool) {
+	qualities := make(map[string]float64)
+	for _, header := range headers {
+		for entry := range strings.SplitSeq(header, ",") {
+			coding, params, _ := strings.Cut(entry, ";")
+			coding = strings.ToLower(strings.TrimSpace(coding))
+			if coding != "*" && coding != "identity" && !slices.Contains(available, coding) {
+				continue
+			}
+			quality := 1.0
+			for param := range strings.SplitSeq(params, ";") {
+				name, value, _ := strings.Cut(param, "=")
+				if !strings.EqualFold(strings.TrimSpace(name), "q") {
+					continue
+				}
+				quality = 0
+				if parsed, err := strconv.ParseFloat(strings.TrimSpace(value), 64); err == nil && parsed >= 0 && parsed <= 1 {
+					quality = parsed
+				}
+				break
+			}
+			qualities[coding] = quality
+		}
+	}
+
+	wildcard, hasWildcard := qualities["*"]
+	bestQuality := 0.0
+	var encoding string
+	for _, coding := range available {
+		quality, explicit := qualities[coding]
+		if !explicit {
+			quality = wildcard
+		}
+		if quality > bestQuality {
+			encoding, bestQuality = coding, quality
+		}
+	}
+	if identity, explicit := qualities["identity"]; explicit {
+		if identity > bestQuality {
+			return "", true
+		}
+		return encoding, encoding != ""
+	}
+	// Identity is a fallback unless the wildcard excludes it.
+	return encoding, encoding != "" || !hasWildcard || wildcard > 0
 }

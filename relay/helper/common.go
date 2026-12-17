@@ -180,6 +180,11 @@ func FlushWriter(c *gin.Context) (err error) {
 	// stored write error from an error-aware writer underneath them.
 	var writer http.ResponseWriter = c.Writer
 	for {
+		if state, ok := writer.(interface{ StreamWriteError() error }); ok {
+			if err := state.StreamWriteError(); err != nil {
+				return err
+			}
+		}
 		if flusher, ok := writer.(interface{ FlushError() error }); ok {
 			return flusher.FlushError()
 		}

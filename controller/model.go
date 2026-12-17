@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -386,56 +385,26 @@ func ListModels(c *gin.Context, modelType int) {
 	}
 }
 
-func negotiateCodexCatalogEncoding(headers []string, payload *service.CodexCatalogPayload) (encoding string, body []byte) {
-	qualities := make(map[string]float64)
-	for _, header := range headers {
-		for entry := range strings.SplitSeq(header, ",") {
-			coding, params, _ := strings.Cut(entry, ";")
-			coding = strings.ToLower(strings.TrimSpace(coding))
-			switch coding {
-			case "zstd", "gzip", "identity", "*":
-			default:
-				continue
-			}
-			quality := 1.0
-			for param := range strings.SplitSeq(params, ";") {
-				name, value, _ := strings.Cut(param, "=")
-				if !strings.EqualFold(strings.TrimSpace(name), "q") {
-					continue
-				}
-				quality = 0
-				if parsed, err := strconv.ParseFloat(strings.TrimSpace(value), 64); err == nil && parsed >= 0 && parsed <= 1 {
-					quality = parsed
-				}
-				break
-			}
-			qualities[coding] = quality
-		}
+func negotiateCodexCatalogEncoding(headers []string, payload *service.CodexCatalogPayload) (string, []byte) {
+	var available []string
+	if len(payload.Zstd) > 0 {
+		available = append(available, "zstd")
 	}
-
-	wildcard, hasWildcard := qualities["*"]
-	bestQuality := 0.0
-	for _, variant := range [...]struct {
-		encoding string
-		body     []byte
-	}{{"zstd", payload.Zstd}, {"gzip", payload.Gzip}} {
-		quality, explicit := qualities[variant.encoding]
-		if !explicit {
-			quality = wildcard
-		}
-		if quality > bestQuality && len(variant.body) > 0 {
-			encoding, body, bestQuality = variant.encoding, variant.body, quality
-		}
+	if len(payload.Gzip) > 0 {
+		available = append(available, "gzip")
 	}
-	// Unspecified identity is a fallback unless the wildcard excludes it.
-	if identity, explicit := qualities["identity"]; explicit {
-		if identity > bestQuality {
-			return "", payload.Raw
-		}
-	} else if body == nil && (!hasWildcard || wildcard > 0) {
+	encoding, ok := service.NegotiateResponseEncoding(headers, available...)
+	if !ok {
+		return "", nil
+	}
+	switch encoding {
+	case "zstd":
+		return encoding, payload.Zstd
+	case "gzip":
+		return encoding, payload.Gzip
+	default:
 		return "", payload.Raw
 	}
-	return encoding, body
 }
 
 func ChannelListModels(c *gin.Context) {

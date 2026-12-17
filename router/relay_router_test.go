@@ -1,21 +1,30 @@
 package router
 
 import (
+	"compress/gzip"
+	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/i18n"
+	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	"github.com/QuantumNous/new-api/plugins"
+	"github.com/QuantumNous/new-api/relay/helper"
 	"github.com/gin-gonic/gin"
+	"github.com/klauspost/compress/zstd"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/net/http/httpguts"
 )
 
 func TestListModelsSupportsOpenAIAndGeminiAuthentication(t *testing.T) {
@@ -180,4 +189,162 @@ func setupRelayRouterTestDB(t *testing.T) {
 			require.NoError(t, os.Unsetenv("SQL_DSN"))
 		}
 	})
+}
+
+func TestResponsesHTTPCompression(t *testing.T) {
+	const (
+		input       = `{"model":"` + relayTestModel + `","input":"hello"}`
+		streamInput = `{"model":"` + relayTestModel + `","input":"hello","stream":true}`
+		reply       = `{"id":"resp_1","object":"response","output":[],"usage":{"input_tokens":2,"output_tokens":1,"total_tokens":3}}`
+		compact     = `{"id":"resp_1","object":"response.compaction","output":[],"usage":{"input_tokens":2,"output_tokens":1,"total_tokens":3}}`
+		first       = "event: response.created\ndata: " + `{"type":"response.created","response":{"id":"resp_1"}}` + "\n\n"
+		last        = "event: response.completed\ndata: " + `{"type":"response.completed","response":` + reply + `}` + "\n\n"
+	)
+	h := newRelayHarness(t)
+	h.install(t, h.newChannel(constant.ChannelTypeOpenAI, "sk-upstream"))
+	client := &http.Client{Transport: &http.Transport{DisableCompression: true}, Timeout: 5 * time.Second}
+	defer client.CloseIdleConnections()
+	for _, tc := range []struct {
+		name, path, body, accept, encoding, want string
+	}{
+		{"Codex SSE", "/v1/responses", streamInput, "zstd,gzip", "zstd", last},
+		{"gzip SSE", "/v1/responses", streamInput, "gzip", "gzip", last},
+		{"JSON", "/v1/responses", input, "gzip, zstd", "zstd", reply},
+		{"compact", "/v1/responses/compact", input, "zstd;q=0.5, gzip", "gzip", compact},
+		{"no header", "/v1/responses", input, "", "", reply},
+		{"declined", "/v1/responses/compact", input, "zstd;q=0, gzip;q=0", "", compact},
+		{"no acceptable coding", "/v1/responses", input, "br, identity;q=0", "", ""},
+		{"other route", "/v1/chat/completions", relayTestBody, "zstd,gzip", "", chatReply},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h.upstream.reset()
+			defer h.waitIdle(t)
+			// Also unblock the upstream if the client fails before reading the event.
+			release, sendLast := context.WithCancel(t.Context())
+			defer sendLast()
+			h.upstream.respond = func(w http.ResponseWriter, _ int, _ capturedRequest) {
+				if tc.body == streamInput {
+					w.Header().Set("Content-Type", "text/event-stream")
+					_, _ = io.WriteString(w, first)
+					w.(http.Flusher).Flush()
+					<-release.Done()
+				} else {
+					w.Header().Set("Content-Type", "application/json; charset=utf-8")
+					w.Header().Set("Vary", "Origin")
+					w.Header().Set("ETag", `"original"`)
+				}
+				_, _ = io.WriteString(w, tc.want)
+			}
+
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, h.gateway.URL+tc.path, strings.NewReader(tc.body))
+			require.NoError(t, err)
+			req.Header.Set("Authorization", "Bearer "+relayTestToken)
+			req.Header.Set("Content-Type", "application/json")
+			if tc.accept != "" {
+				req.Header.Set("Accept-Encoding", tc.accept)
+			}
+			res, err := client.Do(req)
+			require.NoError(t, err)
+			defer res.Body.Close()
+			if tc.want == "" {
+				require.Equal(t, http.StatusNotAcceptable, res.StatusCode)
+				assert.Empty(t, h.upstream.captured(), "reject before starting generation")
+				return
+			}
+			require.Equal(t, http.StatusOK, res.StatusCode)
+			require.Equal(t, tc.encoding, res.Header.Get("Content-Encoding"))
+			if tc.path != "/v1/chat/completions" {
+				assert.True(t, httpguts.HeaderValuesContainsToken(res.Header.Values("Vary"), "Accept-Encoding"))
+			}
+			if tc.body != streamInput {
+				assert.True(t, httpguts.HeaderValuesContainsToken(res.Header.Values("Vary"), "Origin"))
+				if tc.encoding != "" {
+					assert.Empty(t, res.Header.Get("Content-Length"))
+					assert.Equal(t, `W/"original"`, res.Header.Get("ETag"))
+				}
+			}
+			var reader io.Reader = res.Body
+			switch tc.encoding {
+			case "gzip":
+				decoder, err := gzip.NewReader(reader)
+				require.NoError(t, err)
+				defer decoder.Close()
+				reader = decoder
+			case "zstd":
+				decoder, err := zstd.NewReader(reader, zstd.WithDecoderConcurrency(1))
+				require.NoError(t, err)
+				defer decoder.Close()
+				reader = decoder
+			}
+			if tc.body == streamInput {
+				// The upstream cannot finish until the first event has decoded.
+				assert.Equal(t, "no", res.Header.Get("X-Accel-Buffering"))
+				buf := make([]byte, len(first))
+				_, err := io.ReadFull(reader, buf)
+				require.NoError(t, err)
+				require.Equal(t, first, string(buf))
+				sendLast()
+			}
+			body, err := io.ReadAll(reader)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, string(body))
+		})
+	}
+}
+
+type failedResponsesWriter struct{ *httptest.ResponseRecorder }
+
+func (w failedResponsesWriter) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
+
+func TestResponsesCompressionFlushFailure(t *testing.T) {
+	for _, encoding := range []string{"zstd", "gzip"} {
+		t.Run(encoding, func(t *testing.T) {
+			engine := gin.New()
+			var pingErr error
+			engine.POST("/v1/responses", middleware.CompressResponses(), func(c *gin.Context) {
+				helper.SetEventStreamHeaders(c)
+				pingErr = helper.PingData(c)
+			})
+			req := httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
+			req.Header.Set("Accept-Encoding", encoding)
+			engine.ServeHTTP(failedResponsesWriter{httptest.NewRecorder()}, req)
+			require.ErrorIs(t, pingErr, io.ErrClosedPipe)
+		})
+	}
+}
+
+func TestResponsesCompressionBypass(t *testing.T) {
+	for _, tc := range []struct {
+		name                                string
+		status                              int
+		contentType, encoding, cacheControl string
+	}{
+		{"already encoded", 200, "application/json", "br", ""},
+		{"no transform", 200, "application/json", "", "private, no-transform"},
+		{"binary", 200, "application/octet-stream", "", ""},
+		{"range", 206, "application/json", "", ""},
+		{"error", 429, "application/json", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			engine := gin.New()
+			engine.POST("/v1/responses", middleware.CompressResponses(), func(c *gin.Context) {
+				c.Header("Content-Type", tc.contentType)
+				c.Header("Content-Encoding", tc.encoding)
+				c.Header("Cache-Control", tc.cacheControl)
+				c.Header("Content-Length", "2")
+				c.Status(tc.status)
+				c.Writer.WriteHeaderNow()
+				_, err := c.Writer.WriteString("{}")
+				require.NoError(t, err)
+			})
+			req := httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
+			req.Header.Set("Accept-Encoding", "zstd,gzip")
+			rec := httptest.NewRecorder()
+			engine.ServeHTTP(rec, req)
+			assert.Equal(t, tc.status, rec.Code)
+			assert.Equal(t, tc.encoding, rec.Result().Header.Get("Content-Encoding"))
+			assert.Equal(t, int64(2), rec.Result().ContentLength)
+			assert.Equal(t, "{}", rec.Body.String())
+		})
+	}
 }
