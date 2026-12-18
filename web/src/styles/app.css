@@ -18,3 +18,33 @@ For commercial licensing, please contact support@quantumnous.com
 */
 @import 'tailwindcss';
 @import './index.css';
+@import './legacy-colors.css';
+
+/* Only paint the theme gradients when all of their stops can be mixed.
+ * Otherwise Tailwind uses the full-strength accent at each stop. */
+@supports (color: color-mix(in oklch, red, blue)) {
+  .overview-subscription-surface {
+    background-image: linear-gradient(
+      135deg,
+      color-mix(in oklch, var(--overview-accent-2) 12%, var(--background)) 0%,
+      color-mix(in oklch, oklch(0.82 0.04 155) 8%, var(--background)) 48%,
+      color-mix(in oklch, var(--overview-accent-1) 7%, var(--background)) 100%
+    );
+  }
+
+  .overview-setup-backdrop {
+    background-image:
+      radial-gradient(
+        ellipse 48% 120% at 78% 0%,
+        color-mix(in oklch, var(--overview-accent-1) 14%, transparent) 0%,
+        transparent 62%
+      ),
+      linear-gradient(
+        112deg,
+        color-mix(in oklch, var(--card) 94%, var(--overview-accent-2) 6%) 0%,
+        color-mix(in oklch, var(--card) 94%, var(--overview-accent-3) 6%) 48%,
+        color-mix(in oklch, var(--background) 90%, var(--overview-accent-1) 10%)
+          100%
+      );
+  }
+}

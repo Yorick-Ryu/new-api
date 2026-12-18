@@ -101,7 +101,7 @@ export function AccountCreditsCard() {
   return (
     <section
       aria-label={t('Subscription Plans')}
-      className='min-w-0 border-t bg-[linear-gradient(135deg,color-mix(in_oklch,var(--overview-accent-2)_12%,var(--background))_0%,color-mix(in_oklch,oklch(0.82_0.04_155)_8%,var(--background))_48%,color-mix(in_oklch,var(--overview-accent-1)_7%,var(--background))_100%)] p-3 sm:p-5 xl:border-t-0 xl:border-l'
+      className='overview-subscription-surface min-w-0 border-t p-3 sm:p-5 xl:border-t-0 xl:border-l'
     >
       <div className='min-w-0'>
         <div className='flex flex-wrap items-center justify-between gap-2'>

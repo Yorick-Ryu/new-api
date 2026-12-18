@@ -1,0 +1,109 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+/* Tailwind falls back to the first color of a variable-based mix, even
+ * when it contributes only 0.5%. Keep text and backgrounds distinct. */
+@supports not (color: color-mix(in oklch, red, blue)) {
+  :root {
+    --legacy-ink: 10 10 10;
+    --accent: #eaf4fe;
+    --sidebar-accent: var(--accent);
+    --sidebar-accent-foreground: #005eaa;
+    --table-header: var(--muted);
+    --table-header-hover: var(--secondary);
+    --table-disabled: var(--muted);
+    --table-disabled-hover: var(--secondary);
+    --table-disabled-border: var(--border);
+  }
+
+  :root:not(.dark) {
+    --sidebar: #fefefe;
+  }
+
+  :root.dark {
+    --legacy-ink: 243 243 243;
+    --accent: #22303b;
+    --sidebar-accent-foreground: #c6e1ff;
+  }
+
+  /* Only the presets that tint neutral surfaces need to inherit them.
+   * Anthropic and Simple Large supply their own complete palettes. */
+  :root
+    [data-theme-preset]:not([data-theme-preset='default']):not(
+      [data-theme-preset='anthropic']
+    ):not([data-theme-preset='simple-large']) {
+    --card: inherit;
+    --popover: inherit;
+    --muted: inherit;
+    --muted-foreground: inherit;
+    --accent: var(--muted);
+    --border: inherit;
+    --input: inherit;
+    --sidebar: inherit;
+    --sidebar-accent: var(--border);
+    --sidebar-border: inherit;
+  }
+
+  .overview-subscription-surface {
+    background-image: linear-gradient(
+      135deg,
+      rgb(0 163 170 / 12%),
+      rgb(177 204 185 / 8%) 48%,
+      rgb(76 169 255 / 7%)
+    );
+  }
+  .overview-setup-backdrop {
+    background-image: radial-gradient(
+      ellipse 48% 120% at 78% 0%,
+      rgb(76 169 255 / 14%),
+      transparent 62%
+    );
+  }
+  .text-foreground\/5 {
+    color: rgb(var(--legacy-ink) / 5%);
+  }
+  .dark .dark\:text-foreground\/8 {
+    color: rgb(var(--legacy-ink) / 8%);
+  }
+}
+
+/* Supply RGB channels only for translucent tints. Tailwind still generates
+ * the original variants (hover, pressed, dark) and solid backgrounds. */
+@theme inline {
+  --legacy-tint-primary: 62 164 236;
+  --legacy-tint-foreground: var(--legacy-ink);
+  --legacy-tint-muted-foreground: 128 128 128;
+  --legacy-tint-destructive: 228 0 20;
+  --legacy-tint-success: 0 151 103;
+  --legacy-tint-warning: 205 137 0;
+  --legacy-tint-info: 0 132 204;
+  --legacy-tint-chart-1: 76 169 255;
+  --legacy-tint-chart-2: 0 163 170;
+  --legacy-tint-chart-3: 144 149 232;
+  --legacy-tint-chart-4: 208 104 216;
+  --legacy-tint-chart-5: 32 180 107;
+}
+
+@utility bg-* {
+  @supports not (color: color-mix(in oklch, red, blue)) {
+    background-color: rgb(
+      --value(--legacy-tint-*) / calc(--modifier(integer) * 1%)
+    );
+    background-color: rgb(--value(--legacy-tint-*) / --modifier([number]));
+  }
+}
