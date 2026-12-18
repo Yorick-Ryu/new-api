@@ -89,6 +89,46 @@ func TestCodexProfilePreservesUpstreamInputModalities(t *testing.T) {
 	}
 }
 
+func TestCodexProfilePromptOverridePreservesPersistentEffort(t *testing.T) {
+	common.OptionMapRWMutex.Lock()
+	options := common.OptionMap
+	common.OptionMap = map[string]string{
+		CodexOfficialModelProfilesOptionKey: `{"profiles":{"gpt-6.3-astra":{
+			"priority":1,"input_modalities":["text","image","audio"],
+			"default_reasoning_level":"low",
+			"supported_reasoning_levels":[{"effort":"low"},{"effort":"persistent"}],
+			"model_messages":{"instructions_template":"original"}
+		}}}`,
+	}
+	common.OptionMapRWMutex.Unlock()
+	t.Cleanup(func() {
+		common.OptionMapRWMutex.Lock()
+		common.OptionMap = options
+		common.OptionMapRWMutex.Unlock()
+	})
+
+	const override = `{"gpt-6.3-astra":{"model_messages":{"instructions_template":"updated"}}}`
+	require.NoError(t, ValidateCodexModelProfiles(override))
+	common.OptionMapRWMutex.Lock()
+	common.OptionMap[CodexModelProfilesOptionKey] = override
+	common.OptionMapRWMutex.Unlock()
+	body, _, err := BuildCodexModelCatalog([]dto.OpenAIModels{{Id: "gpt-6.3-astra"}}, nil)
+	require.NoError(t, err)
+	var catalog struct {
+		Models []map[string]json.RawMessage `json:"models"`
+	}
+	require.NoError(t, common.Unmarshal(body, &catalog))
+	require.Len(t, catalog.Models, 1)
+	entry := catalog.Models[0]
+	assert.JSONEq(t, `{"instructions_template":"updated"}`, string(entry["model_messages"]))
+	assert.JSONEq(t, `[{"effort":"low"},{"effort":"persistent"}]`, string(entry["supported_reasoning_levels"]))
+	assert.JSONEq(t, `"low"`, string(entry["default_reasoning_level"]))
+	for _, invalid := range []string{"persistent", "unknown"} {
+		raw := `{"gpt-6.3-astra":{"supported_reasoning_levels":[{"effort":"low"},{"effort":"persistent"},{"effort":"` + invalid + `"}]}}`
+		assert.ErrorContains(t, ValidateCodexModelProfiles(raw), "invalid or duplicate reasoning effort")
+	}
+}
+
 func TestCodexCatalogPreservesCapabilitiesWithoutAddingModels(t *testing.T) {
 	body, _, err := BuildCodexModelCatalog([]dto.OpenAIModels{{Id: "gpt-6-astra"}}, nil)
 	require.NoError(t, err)

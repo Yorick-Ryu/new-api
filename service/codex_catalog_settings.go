@@ -111,7 +111,7 @@ func ValidateCodexModelProfiles(raw string) error {
 		}
 		seen := make(map[string]bool)
 		for _, level := range fields.ReasoningLevels {
-			if !slices.Contains([]string{"none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"}, level.Effort) || seen[level.Effort] {
+			if !slices.Contains([]string{"none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra", "persistent"}, level.Effort) || seen[level.Effort] {
 				return fmt.Errorf("%s: invalid or duplicate reasoning effort", name)
 			}
 			seen[level.Effort] = true
